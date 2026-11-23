@@ -55,7 +55,15 @@ attachment_count?: number,
  * running server carried [`TicketCheckResponse::phases`]. An edge or a
  * core before phases refuses the field (`400 ATH-VAL-002`: the body is
  * `deny_unknown_fields`); the client then sends the same check again
- * without it at once and leaves `phase` off for the rest of the page
- * session.
+ * without it at once, and the save gate waits for that retry. The
+ * retry's answer decides what the `400` meant:
+ * - The retry succeeds: `phase` was refused. The client leaves `phase`
+ *   off for the rest of the page session, even when later answers
+ *   carry `phases` again, so no loop of `400`s starts. It also reports
+ *   a telemetry event of kind `error` with the code
+ *   `check_phase_refused`, which every edge takes.
+ * - The retry fails with `400` too: the draft itself was refused, not
+ *   `phase`. The signal stays on, and the next check sends `phase`
+ *   again.
  */
 phase?: CheckPhase, };

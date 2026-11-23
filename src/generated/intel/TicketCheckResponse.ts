@@ -62,6 +62,8 @@ triage: Array<TriageSuggestion>,
  * request; absent from older cores. The client takes it only from
  * answers of the running server and keeps it in memory for the page
  * session (never in storage, never past a reload or a new sign-in), so
- * the first check of a session goes out without `phase`.
+ * the first check of a session goes out without `phase`. Once an edge
+ * or a core refused `phase`, the client keeps it off for that session
+ * although answers carry this field (see [`TicketCheckRequest::phase`]).
  */
 phases?: Array<CheckPhase>, };

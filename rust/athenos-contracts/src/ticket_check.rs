@@ -371,8 +371,16 @@ pub struct TicketCheckRequest {
     /// running server carried [`TicketCheckResponse::phases`]. An edge or a
     /// core before phases refuses the field (`400 ATH-VAL-002`: the body is
     /// `deny_unknown_fields`); the client then sends the same check again
-    /// without it at once and leaves `phase` off for the rest of the page
-    /// session.
+    /// without it at once, and the save gate waits for that retry. The
+    /// retry's answer decides what the `400` meant:
+    /// - The retry succeeds: `phase` was refused. The client leaves `phase`
+    ///   off for the rest of the page session, even when later answers
+    ///   carry `phases` again, so no loop of `400`s starts. It also reports
+    ///   a telemetry event of kind `error` with the code
+    ///   `check_phase_refused`, which every edge takes.
+    /// - The retry fails with `400` too: the draft itself was refused, not
+    ///   `phase`. The signal stays on, and the next check sends `phase`
+    ///   again.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub phase: Option<CheckPhase>,
@@ -754,7 +762,9 @@ pub struct TicketCheckResponse {
     /// request; absent from older cores. The client takes it only from
     /// answers of the running server and keeps it in memory for the page
     /// session (never in storage, never past a reload or a new sign-in), so
-    /// the first check of a session goes out without `phase`.
+    /// the first check of a session goes out without `phase`. Once an edge
+    /// or a core refused `phase`, the client keeps it off for that session
+    /// although answers carry this field (see [`TicketCheckRequest::phase`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub phases: Option<Vec<CheckPhase>>,
@@ -2343,6 +2353,68 @@ mod tests {
             ..answer
         };
         assert!(!none.has_phases());
+    }
+
+    /// The fallback after a `400` to a request with `phase` is part of the
+    /// client contract (P10 of the speed plan, "Rückfall"), in both places
+    /// a client reads it: the generated TypeScript and the OpenAPI
+    /// description. `phase` stays off for the page session only when the
+    /// retry without it succeeds; when the retry fails with `400` too, the
+    /// draft was refused and the signal stays on. An unconditional "off for
+    /// the rest of the page session" would let one bad draft cost every
+    /// later save its fast phase until a reload.
+    #[test]
+    fn the_phase_fallback_turns_phases_off_only_after_a_successful_retry() {
+        use utoipa::PartialSchema;
+
+        fn flat(text: &str) -> String {
+            text.lines()
+                .map(|line| line.trim().trim_start_matches('*').trim())
+                .collect::<Vec<_>>()
+                .join(" ")
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ")
+        }
+        fn assert_conditional(source: &str, doc: &str) {
+            let at = |needle: &str| {
+                doc.find(needle)
+                    .unwrap_or_else(|| panic!("{source}: no {needle:?} in {doc:?}"))
+            };
+            let succeeds = at("The retry succeeds:");
+            let off = at("off for the rest of the page session");
+            let fails = at("The retry fails with `400` too:");
+            let stays = at("The signal stays on");
+            assert!(
+                succeeds < off && off < fails && fails < stays,
+                "{source}: the switch-off must belong to the successful retry: {doc:?}"
+            );
+            assert_eq!(
+                doc.matches("rest of the page session").count(),
+                1,
+                "{source}: {doc:?}"
+            );
+        }
+
+        let ts = TicketCheckRequest::export_to_string(&ts_rs::Config::new()).unwrap();
+        let field = ts.find("phase?: CheckPhase").unwrap();
+        let open = ts[..field].rfind("/**").unwrap();
+        let close = open + ts[open..field].find("*/").unwrap();
+        assert_conditional("TypeScript", &flat(&ts[open + 3..close]));
+
+        // An optional `$ref` field is `oneOf: [{$ref, description}, null]`.
+        let schema = serde_json::to_value(TicketCheckRequest::schema()).unwrap();
+        let property = &schema["properties"]["phase"];
+        let description = property["description"]
+            .as_str()
+            .or_else(|| {
+                property["oneOf"]
+                    .as_array()?
+                    .iter()
+                    .find_map(|member| member["description"].as_str())
+            })
+            .unwrap_or_else(|| panic!("no description of `phase`: {property}"));
+        assert_conditional("OpenAPI", &flat(description));
     }
 
     /// The `422` of a create with a secret: a code every edge passes on
