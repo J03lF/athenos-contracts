@@ -17,6 +17,7 @@ import type {
   SessionListResponse,
   StreamTicketResponse,
 } from '../payloads/auth';
+import { BOOT_PARAM, BOOT_PARAM_VALUE, type AuthBootResponse } from '../payloads/boot';
 import type { AthenosHttpClient } from '../http';
 
 export class AuthApiClient {
@@ -57,6 +58,15 @@ export class AuthApiClient {
 
   refresh(): Promise<AuthSessionResponse> {
     return this.http.post('/auth/refresh', {});
+  }
+
+  /**
+   * The refresh with the boot facts beside the session (P9a). An edge
+   * before P9a drops the parameter and answers the plain refresh, without
+   * `boot`.
+   */
+  refreshWithBoot(): Promise<AuthBootResponse> {
+    return this.http.post(`/auth/refresh?${BOOT_PARAM}=${BOOT_PARAM_VALUE}`, {});
   }
 
   passwordReset(request: PasswordResetRequest): Promise<PasswordResetResponse> {

@@ -1,4 +1,5 @@
 export * from './payloads/auth';
+export * from './payloads/boot';
 export * from './payloads/admin';
 export * from './payloads/user';
 export * from './payloads/work';
