@@ -48,6 +48,7 @@ export type { ReviewTrendMark } from '../generated/intel/ReviewTrendMark';
 export type { ReviewTrendUnavailable } from '../generated/intel/ReviewTrendUnavailable';
 export type { StoredReviewHead } from '../generated/intel/StoredReviewHead';
 export type { CheckField } from '../generated/intel/CheckField';
+export type { CheckPhase } from '../generated/intel/CheckPhase';
 export type { CompareEditsRequest } from '../generated/intel/CompareEditsRequest';
 export type { CompareEditsResponse } from '../generated/intel/CompareEditsResponse';
 export type { ComparisonReason } from '../generated/intel/ComparisonReason';
@@ -81,6 +82,7 @@ export type { ReviewEngine } from '../generated/intel/ReviewEngine';
 export type { ScoreBand } from '../generated/intel/ScoreBand';
 export type { SecretFinding } from '../generated/intel/SecretFinding';
 export type { SecretKind } from '../generated/intel/SecretKind';
+export type { SecretsFoundDetails } from '../generated/intel/SecretsFoundDetails';
 export type { Strength } from '../generated/intel/Strength';
 export type { SuggestionKind } from '../generated/intel/SuggestionKind';
 export type { SwitchLevel } from '../generated/intel/SwitchLevel';
@@ -94,6 +96,13 @@ export type { TriageSuggestion } from '../generated/intel/TriageSuggestion';
 export type { TriageTicketRef } from '../generated/intel/TriageTicketRef';
 export type { Verdict } from '../generated/intel/Verdict';
 export type { WritingAssistance } from '../generated/intel/WritingAssistance';
+
+// A create with `check_secrets: true` whose text holds a secret (P10):
+// `422` with this code and `SecretsFoundDetails`.
+export {
+  SECRETS_FOUND_CODE,
+  SECRETS_FOUND_REASON,
+} from '../generated/intel/ticket-check-constants';
 
 /**
  * "Athenos AI Ticketqualität (Beta)": the outer result contract of

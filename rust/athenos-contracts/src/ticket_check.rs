@@ -35,6 +35,15 @@
 //! sets a field, the person accepts one with a click (workspace switch
 //! `ticket_check_triage`).
 //!
+//! Since P10 (speed plan 2026-11-18) a check comes in two phases
+//! ([`CheckPhase`]): `fast` without the model (secrets, triage, duplicates,
+//! docs) within milliseconds, `model` the rating. A core with phases says
+//! so in every answer ([`TicketCheckResponse::phases`]), and only then does
+//! a client send [`TicketCheckRequest::phase`]. The same core takes
+//! `check_secrets` on a create (`crate::work::CreateTicketRequest`) and
+//! refuses a draft with a secret with `422` [`SECRETS_FOUND_CODE`]
+//! ([`SecretsFoundDetails`]).
+//!
 //! Every route answers `403 ATH-FEAT-001` with [`FeatureDisabledDetails`]
 //! when a switch is off (platform flag `module.ticket_check`, the
 //! workspace's `ticket_check_*` settings, the user's `ticket_check_*`
@@ -263,6 +272,41 @@ wire_enum! {
     }
 }
 
+wire_enum! {
+    /// One of the two phases of a check (P10 of the speed plan
+    /// 2026-11-18): what needs no model answers within milliseconds, the
+    /// rating waits for the model. A request names one in
+    /// [`TicketCheckRequest::phase`]; without it the whole check answers
+    /// at once, as before.
+    ///
+    /// Which [`TicketCheckResponse`] fields a phase fills:
+    ///
+    /// | field | `fast` | `model` |
+    /// |---|---|---|
+    /// | `secrets`, `triage`, `duplicates`, `docs` | filled | `[]` |
+    /// | `quality` | the rules' report under "Nur Regeln", else `null` | filled |
+    /// | `abstained` | of duplicates (and of quality under "Nur Regeln") | of quality |
+    /// | `draft_hash`, `model`, `phases` | filled | filled |
+    ///
+    /// An empty list or a `null` of the other phase means "not this
+    /// phase", never "none found": the client keeps each field from the
+    /// phase that fills it. `draft_hash` follows the composer session
+    /// (`draft_id`), not the phase, so both answers sign suggestions for
+    /// the same draft.
+    CheckPhase {
+        /// Without inference: the secret scan, triage, duplicates and docs,
+        /// and the rules' quality report under "Nur Regeln" (the
+        /// workspace's `ticket_check_quality_engine = rules`, or the
+        /// platform's model off). The save gate asks this phase.
+        Fast = "fast",
+        /// The rating alone: `quality` with the metascore, the assistance
+        /// and the beta, as the whole check answers them. Skips the secret
+        /// scan and the triage and duplicates SQL. Under "Nur Regeln" it is
+        /// the same rules' report as `fast` gives.
+        Model = "model",
+    }
+}
+
 /// `POST /work/workspaces/:workspace_id/ticket-check`: a draft as the
 /// composer has it. Nothing is stored.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, Validate, ToSchema, TS)]
@@ -320,6 +364,18 @@ pub struct TicketCheckRequest {
     #[ts(optional)]
     #[validate(range(max = 1000))]
     pub attachment_count: Option<u32>,
+    /// One phase of the check ([`CheckPhase`]); absent: the whole check in
+    /// one answer, as from every core before phases.
+    ///
+    /// Only behind the capability signal: sent only after an answer of the
+    /// running server carried [`TicketCheckResponse::phases`]. An edge or a
+    /// core before phases refuses the field (`400 ATH-VAL-002`: the body is
+    /// `deny_unknown_fields`); the client then sends the same check again
+    /// without it at once and leaves `phase` off for the rest of the page
+    /// session.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub phase: Option<CheckPhase>,
 }
 
 /// Versions behind an answer (CONCEPT 5.5): the same draft and versions
@@ -659,26 +715,58 @@ pub struct TriageSuggestion {
     pub reasons: Vec<TriageReason>,
 }
 
+/// The answer to a check. For a request with a [`CheckPhase`], each field
+/// says which phase fills it (see [`CheckPhase`]); without one, every field
+/// is filled as before.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema, TS)]
 #[ts(export_to = "intel/")]
 pub struct TicketCheckResponse {
-    /// Identifies the draft's text (not reversible), for decisions.
+    /// Identifies the draft's text (not reversible), for decisions. Both
+    /// phases.
     pub draft_hash: String,
+    /// Both phases.
     pub model: ModelInfo,
-    /// `null` when quality is switched off.
+    /// `null` when quality is switched off. Phase `model`; phase `fast`
+    /// only under "Nur Regeln" (the rules' report), else `null` there.
     pub quality: Option<QualityReport>,
+    /// Phase `fast`; `[]` in phase `model`.
     pub secrets: Vec<SecretFinding>,
+    /// Phase `fast`; `[]` in phase `model`.
     pub duplicates: Vec<DuplicateCandidate>,
     /// Related docs, at most two; empty when duplicates are switched off.
+    /// Phase `fast`; `[]` in phase `model`.
     pub docs: Vec<RelatedDoc>,
+    /// The abstentions of the parts this answer computed: of duplicates in
+    /// phase `fast` (and of quality there under "Nur Regeln"), of quality
+    /// in phase `model`.
     pub abstained: Vec<Abstention>,
     /// Triage suggestions, at most one per field, in field order. Empty
     /// when the workspace switched them off, the caller may not set the
     /// fields here, or nothing is sure enough. Absent from cores before
-    /// triage.
+    /// triage. Phase `fast`; `[]` in phase `model`.
     #[serde(default)]
     #[schema(required = true)]
     pub triage: Vec<TriageSuggestion>,
+    /// The phases this core answers, `["fast", "model"]`: the capability
+    /// signal for [`TicketCheckRequest::phase`] and
+    /// [`crate::work::CreateTicketRequest::check_secrets`] (P10). Set by a
+    /// core with phases on every answer, with or without a phase in the
+    /// request; absent from older cores. The client takes it only from
+    /// answers of the running server and keeps it in memory for the page
+    /// session (never in storage, never past a reload or a new sign-in), so
+    /// the first check of a session goes out without `phase`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub phases: Option<Vec<CheckPhase>>,
+}
+
+impl TicketCheckResponse {
+    /// Whether the answering core takes `phase` (and `check_secrets`).
+    pub fn has_phases(&self) -> bool {
+        self.phases
+            .as_deref()
+            .is_some_and(|phases| phases.contains(&CheckPhase::Fast))
+    }
 }
 
 /// One decision on a suggestion the server signed.
@@ -727,6 +815,39 @@ pub struct DeleteIntelDataResponse {
 pub struct FeatureDisabledDetails {
     pub feature: TicketCheckFeature,
     pub level: SwitchLevel,
+}
+
+/// The `422` of a create with `check_secrets: true` whose title or
+/// description holds a secret (P10, the server's backstop behind the save
+/// gate): nothing was created. A code of the core's `ATH-<AREA>-<NNN>`
+/// form, so that every edge passes it on with its details (an edge passes
+/// only such codes; anything else becomes its own `ATH-API-VAL-001`).
+pub const SECRETS_FOUND_CODE: &str = "ATH-SECRET-001";
+
+/// `details.reason` of [`SECRETS_FOUND_CODE`].
+pub const SECRETS_FOUND_REASON: &str = "secrets_found";
+
+/// `details` of `422` [`SECRETS_FOUND_CODE`]: what the secret scan found,
+/// as a check answers it (masked previews and fingerprints, never a value).
+/// The client asks the person as before a save ("Geheimnis-Frage") and, if
+/// they save anyway, sends the create again without `check_secrets`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema, TS)]
+#[ts(export_to = "intel/")]
+pub struct SecretsFoundDetails {
+    /// Always [`SECRETS_FOUND_REASON`].
+    #[ts(type = "\"secrets_found\"")]
+    pub reason: String,
+    /// At least one, in text order.
+    pub secrets: Vec<SecretFinding>,
+}
+
+impl SecretsFoundDetails {
+    pub fn new(secrets: Vec<SecretFinding>) -> Self {
+        Self {
+            reason: SECRETS_FOUND_REASON.to_string(),
+            secrets,
+        }
+    }
 }
 
 // ---------------------------------------------------------------------
@@ -1669,6 +1790,7 @@ mod tests {
         assert_schema(ClarifyingQuestionState::ALL);
         assert_schema(ClarifyingQuestionTarget::ALL);
         assert_schema(ClarifyingQuestionOrigin::ALL);
+        assert_schema(CheckPhase::ALL);
     }
 
     #[test]
@@ -2156,5 +2278,100 @@ mod tests {
         .unwrap();
         assert_eq!(page.unavailable_reason, None);
         assert_eq!(page.unavailable, Some(AssistanceUnavailable::Failed));
+    }
+
+    fn older_answer() -> serde_json::Value {
+        serde_json::json!({
+            "draft_hash": "h",
+            "model": { "version": 3, "revision": 0, "pipeline_version": 3, "as_of": "x" },
+            "quality": null,
+            "secrets": [],
+            "duplicates": [],
+            "docs": [],
+            "abstained": [],
+            "triage": [],
+        })
+    }
+
+    /// P10 is additive: a request without `phase` reads and writes as
+    /// before, an answer of an older core has no `phases` and writes none
+    /// back, and the request still refuses what it does not know (a value
+    /// of `phase` included).
+    #[test]
+    fn phases_are_additive() {
+        let plain: TicketCheckRequest =
+            serde_json::from_value(serde_json::json!({ "title": "t" })).unwrap();
+        assert_eq!(plain.phase, None);
+        assert_eq!(
+            serde_json::to_value(&plain).unwrap(),
+            serde_json::json!({ "title": "t", "description": "" })
+        );
+        let fast: TicketCheckRequest =
+            serde_json::from_value(serde_json::json!({ "title": "t", "phase": "fast" })).unwrap();
+        assert_eq!(fast.phase, Some(CheckPhase::Fast));
+        assert!(fast.validate().is_ok());
+        assert_eq!(serde_json::to_value(&fast).unwrap()["phase"], "fast");
+        assert!(serde_json::from_value::<TicketCheckRequest>(
+            serde_json::json!({ "title": "t", "phase": "slow" })
+        )
+        .is_err());
+        assert_eq!(
+            CheckPhase::ALL
+                .iter()
+                .map(|p| p.as_str())
+                .collect::<Vec<_>>(),
+            ["fast", "model"]
+        );
+
+        let older: TicketCheckResponse = serde_json::from_value(older_answer()).unwrap();
+        assert_eq!(older.phases, None);
+        assert!(!older.has_phases());
+        assert_eq!(serde_json::to_value(&older).unwrap(), older_answer());
+    }
+
+    /// A core with phases says so on every answer: the signal is the list.
+    #[test]
+    fn the_capability_signal_is_the_phase_list() {
+        let mut wire = older_answer();
+        wire["phases"] = serde_json::json!(["fast", "model"]);
+        let answer: TicketCheckResponse = serde_json::from_value(wire.clone()).unwrap();
+        assert_eq!(answer.phases.as_deref(), Some(CheckPhase::ALL));
+        assert!(answer.has_phases());
+        assert_eq!(serde_json::to_value(&answer).unwrap(), wire);
+        let none = TicketCheckResponse {
+            phases: Some(vec![]),
+            ..answer
+        };
+        assert!(!none.has_phases());
+    }
+
+    /// The `422` of a create with a secret: a code every edge passes on
+    /// (`ATH-<AREA>-<NNN>`), its reason, and the findings as a check
+    /// answers them.
+    #[test]
+    fn a_secret_refusal_names_its_findings() {
+        let (area, number) = SECRETS_FOUND_CODE
+            .strip_prefix("ATH-")
+            .and_then(|rest| rest.rsplit_once('-'))
+            .unwrap();
+        assert!(!area.is_empty() && area.chars().all(|c| c.is_ascii_uppercase()));
+        assert!(number.len() == 3 && number.chars().all(|c| c.is_ascii_digit()));
+        let finding = SecretFinding {
+            kind: SecretKind::ALL[0],
+            severity: HintSeverity::ALL[0],
+            field: CheckField::ALL[0],
+            start: 0,
+            end: 20,
+            preview: "AKIA…YZ".into(),
+            fingerprint: "0123456789abcdef".into(),
+        };
+        let details = SecretsFoundDetails::new(vec![finding]);
+        let wire = serde_json::to_value(&details).unwrap();
+        assert_eq!(wire["reason"], SECRETS_FOUND_REASON);
+        assert_eq!(wire["secrets"][0]["preview"], "AKIA…YZ");
+        assert_eq!(
+            serde_json::from_value::<SecretsFoundDetails>(wire).unwrap(),
+            details
+        );
     }
 }

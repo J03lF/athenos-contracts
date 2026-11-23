@@ -678,6 +678,24 @@ pub struct CreateTicketRequest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub adhoc_field_ids: Option<Vec<String>>,
+    /// `true`: before it creates anything, the core scans the title and the
+    /// description for secrets, as a check's `fast` phase does, and refuses
+    /// a draft with one with `422`
+    /// [`crate::ticket_check::SECRETS_FOUND_CODE`]
+    /// ([`crate::ticket_check::SecretsFoundDetails`]); the scan's switches
+    /// apply (platform flag, workspace, the person's preference), and with
+    /// the scan off for the person nothing is scanned. Absent or `false`:
+    /// no scan, as before (the backlog's quick add, API clients). The
+    /// composer's backstop behind its save gate (P10, E10); after the person
+    /// chose to save anyway it sends the create again without it.
+    ///
+    /// Behind the same capability signal as a check's `phase`
+    /// ([`crate::ticket_check::TicketCheckResponse::phases`]): an edge or a
+    /// core before P10 refuses the field (`400 ATH-VAL-002`, nothing is
+    /// created), and the client then creates without it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub check_secrets: Option<bool>,
 }
 
 /// Content patch for a ticket: `PATCH /work/tickets/:id`, and the `patch`
@@ -1621,6 +1639,21 @@ pub struct AssignTicketsRequest {
     pub ticket_ids: Vec<String>,
 }
 
+/// The answer of `POST /work/sprints/:id/assign` and `/unassign` from a
+/// core with P10 (speed plan 2026-11-18): `200` with this in `data`, so the
+/// client takes the tickets over instead of reading them again. A core
+/// before P10 answers `204` without a body; the client then reads the
+/// tickets itself, as before.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
+#[ts(export_to = "work/")]
+pub struct AssignTicketsResponse {
+    /// The tickets of `ticket_ids` as they are after the write, each once,
+    /// in the order of the request. An unassign leaves a ticket that is no
+    /// longer in this sprint where it is (the statement matches on both
+    /// ids): it comes back unchanged, so `sprint_id` says what happened.
+    pub tickets: Vec<TicketResponse>,
+}
+
 /// `GET /work/sprints/:id/burndown`.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
 #[ts(export_to = "work/")]
@@ -2144,5 +2177,57 @@ mod tests {
             let schema = serde_json::to_value(schema).expect("schema");
             assert!(schema["properties"]["subtasks"].is_object(), "{schema}");
         }
+    }
+
+    /// P10: `check_secrets` is additive. A create without it reads as
+    /// before and is forwarded as sent (no `null` for it); with it, it
+    /// round-trips; the body still refuses what it does not know.
+    #[test]
+    fn check_secrets_is_additive() {
+        let body = json!({ "project_id": "p", "title": "t", "description": "", "priority": "low" });
+        let req: CreateTicketRequest = serde_json::from_value(body.clone()).expect("create");
+        assert_eq!(req.check_secrets, None);
+        assert_eq!(serde_json::to_value(&req).expect("serialise"), body);
+        let checked = json!({
+            "project_id": "p", "title": "t", "description": "", "priority": "low",
+            "check_secrets": true
+        });
+        let req: CreateTicketRequest = serde_json::from_value(checked.clone()).expect("checked");
+        assert_eq!(req.check_secrets, Some(true));
+        assert_eq!(serde_json::to_value(&req).expect("serialise"), checked);
+        assert!(serde_json::from_value::<CreateTicketRequest>(json!({
+            "project_id": "p", "title": "t", "description": "", "priority": "low",
+            "check_secret": true
+        }))
+        .is_err());
+    }
+
+    fn ticket(id: &str, sprint_id: Option<&str>) -> JsonValue {
+        json!({
+            "id": id, "project_id": "p", "sequence": 7, "title": "t", "description": "",
+            "ticket_type": "task", "status": "open", "status_category": "open",
+            "priority": "medium", "assignee_id": null, "reporter_id": "u",
+            "sla_policy_id": null, "parent_ticket_id": null, "sprint_id": sprint_id,
+            "milestone_id": null, "team_id": null, "adhoc_field_ids": [],
+            "story_points": null, "triage_category": null, "triage_reason": null,
+            "triaged_at": null, "first_response_at": null, "resolved_at": null,
+            "due_date": null, "start_date": null, "sla_breached": false,
+            "custom_values": {}, "board_rank": null, "handoff_from": null,
+            "status_entered_by": null, "effective_due": null, "attachment_count": 0,
+            "version": 3, "created_at": "2026-11-23T10:00:00Z",
+            "updated_at": "2026-11-23T10:05:00Z"
+        })
+    }
+
+    /// P10: a sprint plan answers its tickets as they are now, in the
+    /// request's order; one an unassign left alone keeps its `sprint_id`.
+    #[test]
+    fn a_sprint_plan_answers_its_tickets() {
+        let wire = json!({ "tickets": [ticket("a", Some("s")), ticket("b", Some("other"))] });
+        let answer: AssignTicketsResponse = serde_json::from_value(wire.clone()).expect("answer");
+        let ids: Vec<&str> = answer.tickets.iter().map(|t| t.id.as_str()).collect();
+        assert_eq!(ids, ["a", "b"]);
+        assert_eq!(answer.tickets[1].sprint_id.as_deref(), Some("other"));
+        assert_eq!(serde_json::to_value(&answer).expect("serialise"), wire);
     }
 }

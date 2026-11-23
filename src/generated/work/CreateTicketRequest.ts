@@ -43,4 +43,22 @@ team_id?: string | null,
 /**
  * Active ticket fields to hang onto the new ticket alone.
  */
-adhoc_field_ids?: Array<string>, };
+adhoc_field_ids?: Array<string>, 
+/**
+ * `true`: before it creates anything, the core scans the title and the
+ * description for secrets, as a check's `fast` phase does, and refuses
+ * a draft with one with `422`
+ * [`crate::ticket_check::SECRETS_FOUND_CODE`]
+ * ([`crate::ticket_check::SecretsFoundDetails`]); the scan's switches
+ * apply (platform flag, workspace, the person's preference), and with
+ * the scan off for the person nothing is scanned. Absent or `false`:
+ * no scan, as before (the backlog's quick add, API clients). The
+ * composer's backstop behind its save gate (P10, E10); after the person
+ * chose to save anyway it sends the create again without it.
+ *
+ * Behind the same capability signal as a check's `phase`
+ * ([`crate::ticket_check::TicketCheckResponse::phases`]): an edge or a
+ * core before P10 refuses the field (`400 ATH-VAL-002`, nothing is
+ * created), and the client then creates without it.
+ */
+check_secrets?: boolean, };

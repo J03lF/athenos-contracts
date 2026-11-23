@@ -3,6 +3,7 @@ import type {
   BulkUpdateTicketsRequest,
   BulkUpdateTicketsResponse,
   AssignTicketsRequest,
+  AssignTicketsResponse,
   AddWorkLogRequest,
   CompleteSprintRequest,
   UpdateSprintRequest,
@@ -67,6 +68,16 @@ interface ApiEnvelope<T> {
 
 function unwrap<T>(envelope: ApiEnvelope<T>): T {
   return envelope.data;
+}
+
+/**
+ * A sprint plan's answer: the tickets from a core with P10, `null` for the
+ * empty `204` of an older one (the HTTP client gives `undefined` or `null`).
+ */
+function plannedTickets(
+  envelope: ApiEnvelope<AssignTicketsResponse> | null | undefined,
+): AssignTicketsResponse | null {
+  return envelope && Array.isArray(envelope.data?.tickets) ? envelope.data : null;
 }
 
 /** `?workspace_id=…`, or nothing without a workspace. */
@@ -522,12 +533,28 @@ export class WorkApiClient {
   deleteSprint(id: string): Promise<void> {
     return this.http.post(`/work/sprints/${id}/delete`).then(() => undefined);
   }
-  assignTicketsToSprint(id: string, body: AssignTicketsRequest): Promise<void> {
-    return this.http.post(`/work/sprints/${id}/assign`, body).then(() => undefined);
+  /**
+   * Put tickets into a sprint. A core with P10 answers the tickets as they
+   * are now; an older one answers `204` and this is `null`: read them again.
+   */
+  assignTicketsToSprint(
+    id: string,
+    body: AssignTicketsRequest,
+  ): Promise<AssignTicketsResponse | null> {
+    return this.http
+      .post<ApiEnvelope<AssignTicketsResponse> | null | undefined>(`/work/sprints/${id}/assign`, body)
+      .then(plannedTickets);
   }
-  /** Take tickets back out of a sprint, into the backlog. */
-  unassignTicketsFromSprint(id: string, body: AssignTicketsRequest): Promise<void> {
-    return this.http.post(`/work/sprints/${id}/unassign`, body).then(() => undefined);
+  /** Take tickets back out of a sprint, into the backlog; answers as `assignTicketsToSprint`. */
+  unassignTicketsFromSprint(
+    id: string,
+    body: AssignTicketsRequest,
+  ): Promise<AssignTicketsResponse | null> {
+    return this.http
+      .post<
+        ApiEnvelope<AssignTicketsResponse> | null | undefined
+      >(`/work/sprints/${id}/unassign`, body)
+      .then(plannedTickets);
   }
   // ---------- Work logs ----------
   listWorkLogs(ticketId: string): Promise<WorkLogListResponse> {
