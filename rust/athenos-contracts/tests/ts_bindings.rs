@@ -28,8 +28,8 @@ use athenos_contracts::{
     account, activity, admin, athenos_ai, attachments, auth, boot, calendar, common, dashboard,
     data_transfer, docs, edit, field_assignments, field_definitions, integrations, legal, limits,
     listing, mail, notifications, overrides, policy, project_stats, queues, release_notes, roadmap,
-    roles, search, status_rules, teams, ticket_changes, ticket_check, ticket_types, timer, user,
-    work, workflow, workspace,
+    roles, search, shared_views, status_rules, teams, ticket_changes, ticket_check, ticket_types,
+    timer, user, work, workflow, workspace,
 };
 use ts_rs::{Config, TS};
 
@@ -391,6 +391,15 @@ fn render(out: &Path) {
         docs::DocRevisionResponse,
         docs::DocRevisionsQuery,
         docs::RestoreDocRevisionRequest,
+        // shared views (G-081)
+        shared_views::SharedViewScope,
+        shared_views::SharedViewLayout,
+        shared_views::SharedViewFilterValue,
+        shared_views::SharedViewTeam,
+        shared_views::SharedViewResponse,
+        shared_views::SharedViewListResponse,
+        shared_views::CreateSharedViewRequest,
+        shared_views::UpdateSharedViewRequest,
         // policy (3.8a)
         policy::Action,
         policy::ActionKind,

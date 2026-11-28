@@ -45,6 +45,11 @@ use athenos_contracts::workspace::WorkspaceMemberRole as R;
 /// 9: the ticket trash (N-19) — `ticket.restore` (list and restore) and
 /// `ticket.purge`, governance: owners and admins, exactly like
 /// `workspace.settings.edit`; no other verdict moved.
+///
+/// 10: shared views (G-081) — `view.share.workspace`, governance like
+/// `workspace.settings.edit`, and `view.share.team`: the team's members
+/// above the guest tier, any team's with "Teams verwalten"; no other
+/// verdict moved.
 const RECORDED: &[(u32, &str)] = &[
     (1, "61b199d11696ad0c"),
     (2, "aaa9fb11da7f0950"),
@@ -55,6 +60,7 @@ const RECORDED: &[(u32, &str)] = &[
     (7, "b397066edeec2ec9"),
     (8, "8cc66fc3572a3d92"),
     (9, "9f46cbff63e62ba8"),
+    (10, "3ec305f9f6d68439"),
 ];
 
 /// Subjects, in the table's column order.
@@ -94,6 +100,11 @@ const TABLE: &[(Action, [Cell; 16])] = &[
     // page it sits on; "Tickets löschen (alle)" does not reach it.
     (Action::TicketRestore,        [Y,   Y,   N,   N,   N,   N,   N,   N,   N,   N,   N,   N,   N,   N,   N,   N]),
     (Action::TicketPurge,          [Y,   Y,   N,   N,   N,   N,   N,   N,   N,   N,   N,   N,   N,   N,   N,   N]),
+    // G-081 (decision of 2026-11-27): a view of the whole workspace is its
+    // owners' and admins'; a team's is its members' (`Own`: in the team),
+    // never a guest's, and anyone's with "Teams verwalten".
+    (Action::ViewShareWorkspace,   [Y,   Y,   N,   N,   N,   N,   N,   N,   N,   N,   N,   N,   N,   N,   N,   N]),
+    (Action::ViewShareTeam,        [Y,   Y,   Own, N,   Y,   Y,   N,   N,   N,   Own, Own, Y,   Own, Own, N,   N]),
     // E4: roles stay with owners and admins, whatever a role says.
     (Action::RolesManage,          [Y,   Y,   N,   N,   N,   N,   N,   N,   N,   N,   N,   N,   N,   N,   N,   N]),
     (Action::InviteManage,         [Y,   Y,   N,   N,   N,   N,   N,   N,   N,   N,   N,   N,   Y,   N,   N,   N]),
@@ -756,6 +767,50 @@ fn the_trash_is_gated_exactly_like_the_settings() {
     assert!(allows(&deleter, Action::TicketDelete, &Facts::NONE));
     assert!(!allows(&deleter, Action::TicketRestore, &Facts::NONE));
     assert!(!allows(&deleter, Action::TicketPurge, &Facts::NONE));
+}
+
+/// G-081: the web offers "for the workspace" behind
+/// `workspace.settings.edit` until its contracts name the new action, and
+/// the core checks `view.share.workspace`: the gates must agree for
+/// everyone. A team's view is its members', never a guest's or a platform
+/// guest's, and "Teams verwalten" reaches every team's.
+#[test]
+fn shared_views_follow_the_decision() {
+    let action = Action::ViewShareWorkspace;
+    assert_eq!(requires(action), requires(Action::WorkspaceSettingsEdit));
+    assert_eq!(action.kind(), Action::WorkspaceSettingsEdit.kind());
+    assert_eq!(action.scope(), Action::WorkspaceSettingsEdit.scope());
+    assert!(!action.contextual());
+    for (name, s) in matrix::subjects() {
+        for facts in [Facts::NONE, Facts::owned(true), Facts::unplaced()] {
+            assert_eq!(
+                allows(&s, action, &facts),
+                allows(&s, Action::WorkspaceSettingsEdit, &facts),
+                "{name} with {facts:?}"
+            );
+        }
+    }
+
+    let team = Action::ViewShareTeam;
+    assert!(team.contextual());
+    let in_team = Facts::owned(true);
+    // A member with no tick at all shares with their team, not with others'.
+    assert!(allows(&subject("Nil"), team, &in_team));
+    assert!(!allows(&subject("Nil"), team, &Facts::NONE));
+    // A guest never does, whatever the role's mask asks for, nor a
+    // platform guest who is a member.
+    for guest in ["G", "GsW", "AdG", "OpG", "PgM"] {
+        assert!(!allows(&subject(guest), team, &in_team), "{guest}");
+    }
+    // Managing teams reaches every team's views; all permissions without
+    // governing reach no workspace view.
+    let manager = Subject::new(
+        UserRole::User,
+        Some(Membership::new(R::Member, PermissionSet::ALL)),
+    );
+    assert!(allows(&manager, team, &Facts::NONE));
+    assert!(!allows(&manager, Action::ViewShareWorkspace, &Facts::NONE));
+    assert!(!allows(&subject("X"), team, &in_team));
 }
 
 fn role() -> CapabilitiesRole {

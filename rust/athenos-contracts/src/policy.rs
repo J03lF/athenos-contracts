@@ -44,7 +44,7 @@ use crate::workspace::WorkspaceMemberRole;
 
 /// The rules' revision. Bumped whenever a verdict in the matrix changes
 /// (`tests/policy_matrix.rs` keeps the history).
-pub const POLICY_REVISION: u32 = 9;
+pub const POLICY_REVISION: u32 = 10;
 
 /// The most an open link may grant (J6). Admins and owners are invited by
 /// email only: a forwarded link must not hand out the workspace.
@@ -740,6 +740,15 @@ pub enum Action {
     /// `owns` (the uploader); anyone's with "Tickets löschen (alle)".
     #[serde(rename = "attachment.delete")]
     AttachmentDelete,
+    /// Add, change or delete a shared view of the whole workspace (G-081):
+    /// its owners and admins.
+    #[serde(rename = "view.share.workspace")]
+    ViewShareWorkspace,
+    /// Add, change or delete a shared view of a team (G-081). Facts:
+    /// `owns` (the actor is a member of the team): its members above the
+    /// guest tier; any team's with "Teams verwalten".
+    #[serde(rename = "view.share.team")]
+    ViewShareTeam,
 }
 
 /// Whether an action changes something. Platform guests do no `Write`
@@ -770,7 +779,8 @@ pub enum ActionScope {
 #[serde(rename_all = "snake_case")]
 #[ts(export_to = "policy/")]
 pub enum Fact {
-    /// The actor authored, reported, created or leads the resource.
+    /// The actor authored, reported, created or leads the resource; for a
+    /// team's shared view, is a member of the team.
     Owns,
     /// The person acted on is the actor.
     TargetIsSelf,
@@ -784,7 +794,7 @@ pub enum Fact {
 
 impl Action {
     /// Every action, in wire order.
-    pub const ALL: [Action; 48] = [
+    pub const ALL: [Action; 50] = [
         Action::AdminAccess,
         Action::WorkspaceCreate,
         Action::SlaRead,
@@ -833,6 +843,8 @@ impl Action {
         Action::AttachmentDelete,
         Action::TicketRestore,
         Action::TicketPurge,
+        Action::ViewShareWorkspace,
+        Action::ViewShareTeam,
     ];
 
     /// The wire name (`ticket.edit`), the same string serde writes.
@@ -886,6 +898,8 @@ impl Action {
             Action::FieldSuggest => "field.suggest",
             Action::AttachmentAdd => "attachment.add",
             Action::AttachmentDelete => "attachment.delete",
+            Action::ViewShareWorkspace => "view.share.workspace",
+            Action::ViewShareTeam => "view.share.team",
         }
     }
 
@@ -950,7 +964,8 @@ impl Action {
             | Action::CommentDelete
             | Action::TimeDelete
             | Action::EventDelete
-            | Action::AttachmentDelete => &[Fact::Owns],
+            | Action::AttachmentDelete
+            | Action::ViewShareTeam => &[Fact::Owns],
             _ => &[],
         }
     }
@@ -967,6 +982,9 @@ impl Action {
 pub enum Gate {
     /// Whoever is a member.
     Always,
+    /// Whoever is a member above the guest tier: a guest watches and
+    /// comments ([`GUEST_CEILING`]), whatever else is theirs.
+    AboveGuest,
     Never,
     Needs(Permission),
 }
@@ -1016,7 +1034,7 @@ impl Need {
     pub fn permissions(self) -> Vec<Permission> {
         let gate = |g: Gate| match g {
             Gate::Needs(p) => Some(p),
-            Gate::Always | Gate::Never => None,
+            Gate::Always | Gate::AboveGuest | Gate::Never => None,
         };
         match self {
             Need::One(p) | Need::SelfOr(p) | Need::Grant(p) | Need::Assign(p) => vec![p],
@@ -1107,6 +1125,16 @@ pub const fn requires(action: Action) -> Need {
         Action::AttachmentDelete => Need::OwnOrAny {
             own: Gate::Always,
             any: Gate::Needs(P::TicketDeleteAny),
+        },
+        // Shared views (G-081, decision of 2026-11-27): the workspace's
+        // are its owners' and admins', whatever a role ticks: the rule of
+        // `workspace.settings.edit`. A team's are its members' (`owns`),
+        // but no guest's; whoever manages teams keeps every team's in
+        // order (the limit is the workspace's).
+        Action::ViewShareWorkspace => Need::Governance(Governance::Runs),
+        Action::ViewShareTeam => Need::OwnOrAny {
+            own: Gate::AboveGuest,
+            any: Gate::Needs(P::TeamsManage),
         },
     }
 }
@@ -1210,7 +1238,8 @@ pub struct Facts {
     /// workspaces, migration 0011).
     #[serde(default, skip_serializing_if = "is_false")]
     pub unplaced: bool,
-    /// The actor authored, reported, created or leads it.
+    /// The actor authored, reported, created or leads it; for a team's
+    /// shared view, is a member of the team.
     #[serde(default, skip_serializing_if = "is_false")]
     pub owns: bool,
     /// The person acted on is the actor.
@@ -1350,6 +1379,8 @@ pub fn allows(subject: &Subject, action: Action, facts: &Facts) -> bool {
     };
     let gate = |g: Gate| match g {
         Gate::Always => true,
+        // Work of no workspace has no tiers (the platform admin's alone).
+        Gate::AboveGuest => subject.tier() != Some(WorkspaceMemberRole::Guest),
         Gate::Never => false,
         Gate::Needs(p) => grants.contains(p),
     };
@@ -2010,7 +2041,7 @@ mod tests {
                 serde_json::from_value(serde_json::json!(action.as_str())).expect("parse");
             assert_eq!(back, action);
         }
-        assert_eq!(seen.len(), 48);
+        assert_eq!(seen.len(), 50);
     }
 
     #[test]

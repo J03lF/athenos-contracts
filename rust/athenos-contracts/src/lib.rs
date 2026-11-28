@@ -33,6 +33,7 @@ pub mod release_notes;
 pub mod roadmap;
 pub mod roles;
 pub mod search;
+pub mod shared_views;
 pub mod status_rules;
 pub mod teams;
 pub mod ticket_changes;
