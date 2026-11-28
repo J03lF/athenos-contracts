@@ -37,6 +37,13 @@ inline: boolean, status: AttachmentStatus, uploaded_by: string,
  */
 created_at: string, deleted_at: string | null, deleted_by: string | null, 
 /**
+ * RFC 3339: when the core removes an attachment in the trash for good
+ * by itself (`deleted_at` plus the platform's `attachment_trash_days`,
+ * G-165). `null` when it is not in the trash or the platform sets no
+ * such time; absent from a core before G-165.
+ */
+purge_after?: string | null, 
+/**
  * What the secret scanner of the ticket check found in a text file
  * (critical and warning kinds), empty otherwise. The file is kept; the
  * client warns and offers to remove it.

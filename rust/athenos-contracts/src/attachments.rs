@@ -260,6 +260,13 @@ pub struct AttachmentResponse {
     pub created_at: String,
     pub deleted_at: Option<String>,
     pub deleted_by: Option<String>,
+    /// RFC 3339: when the core removes an attachment in the trash for good
+    /// by itself (`deleted_at` plus the platform's `attachment_trash_days`,
+    /// G-165). `null` when it is not in the trash or the platform sets no
+    /// such time; absent from a core before G-165.
+    #[serde(default)]
+    #[ts(optional = nullable)]
+    pub purge_after: Option<String>,
     /// What the secret scanner of the ticket check found in a text file
     /// (critical and warning kinds), empty otherwise. The file is kept; the
     /// client warns and offers to remove it.

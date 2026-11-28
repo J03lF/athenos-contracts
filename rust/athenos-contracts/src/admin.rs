@@ -213,6 +213,16 @@ pub struct UpdateSettingsRequest {
     /// Tickets a person creates per rolling 24 hours; `0` = unlimited.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub quota_tickets_per_day: Option<u32>,
+    /// Hours after its last part before an unfinished upload is removed,
+    /// `1..=168` (G-165).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[validate(range(min = 1, max = 168))]
+    pub attachment_orphan_hours: Option<u32>,
+    /// Days an attachment stays in a ticket's trash before the core
+    /// removes it for good, `0..=365`; `0` = it stays (G-165).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[validate(range(max = 365))]
+    pub attachment_trash_days: Option<u32>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, ToSchema, TS)]
@@ -247,6 +257,18 @@ pub struct SettingsResponse {
     pub quota_storage_mb_per_account: u32,
     /// `0` = unlimited.
     pub quota_tickets_per_day: u32,
+    /// Hours after its last part before an unfinished upload is removed
+    /// (G-165). A core before G-165 does not send it: the default then.
+    #[serde(default = "default_attachment_orphan_hours")]
+    pub attachment_orphan_hours: u32,
+    /// Days an attachment stays in a ticket's trash; `0` = it stays until
+    /// someone removes it (also what a core before G-165 does).
+    #[serde(default)]
+    pub attachment_trash_days: u32,
+}
+
+fn default_attachment_orphan_hours() -> u32 {
+    crate::limits::ATTACHMENT_ORPHAN_HOURS_DEFAULT
 }
 
 /// Public maintenance status (`GET /maintenance/status` and its stream).
@@ -360,6 +382,69 @@ pub struct OverviewResponse {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    /// The ranges the request validates are the limits' (the attribute
+    /// takes literals only), and a core before G-165 reads as the defaults.
+    #[test]
+    fn the_attachment_deadlines_keep_to_the_limits() {
+        use crate::limits::{
+            ATTACHMENT_ORPHAN_HOURS_DEFAULT, ATTACHMENT_ORPHAN_HOURS_MAX,
+            ATTACHMENT_ORPHAN_HOURS_MIN, ATTACHMENT_TRASH_DAYS_MAX,
+        };
+        let with = |hours: u32, days: u32| UpdateSettingsRequest {
+            attachment_orphan_hours: Some(hours),
+            attachment_trash_days: Some(days),
+            ..UpdateSettingsRequest::default()
+        };
+        assert!(with(ATTACHMENT_ORPHAN_HOURS_MIN, 0).validate().is_ok());
+        assert!(with(ATTACHMENT_ORPHAN_HOURS_MAX, ATTACHMENT_TRASH_DAYS_MAX)
+            .validate()
+            .is_ok());
+        assert!(with(ATTACHMENT_ORPHAN_HOURS_MIN - 1, 0).validate().is_err());
+        assert!(with(ATTACHMENT_ORPHAN_HOURS_MAX + 1, 0).validate().is_err());
+        assert!(with(
+            ATTACHMENT_ORPHAN_HOURS_DEFAULT,
+            ATTACHMENT_TRASH_DAYS_MAX + 1
+        )
+        .validate()
+        .is_err());
+
+        let mut older = serde_json::to_value(SettingsResponse {
+            registration_mode: RegistrationMode::Open,
+            maintenance_mode: false,
+            maintenance_message: None,
+            maintenance_until: None,
+            maintenance_force_logout_at: None,
+            maintenance_dismiss_seconds: 30,
+            maintenance_warn_minutes: 5,
+            allowed_email_domains: Vec::new(),
+            max_users: 0,
+            max_teams: 0,
+            updated_at: "2026-11-28T00:00:00Z".to_string(),
+            updated_by: None,
+            session_max_days: 7,
+            session_idle_days: 7,
+            beta_banner_enabled: true,
+            legal_version: "1".to_string(),
+            legal_hoster: None,
+            legal_effective_date: None,
+            quota_workspaces_per_account: 5,
+            quota_storage_mb_per_account: 1024,
+            quota_tickets_per_day: 500,
+            attachment_orphan_hours: 3,
+            attachment_trash_days: 30,
+        })
+        .unwrap();
+        let object = older.as_object_mut().unwrap();
+        object.remove("attachment_orphan_hours");
+        object.remove("attachment_trash_days");
+        let read: SettingsResponse = serde_json::from_value(older).unwrap();
+        assert_eq!(
+            read.attachment_orphan_hours,
+            ATTACHMENT_ORPHAN_HOURS_DEFAULT
+        );
+        assert_eq!(read.attachment_trash_days, 0);
+    }
 
     #[test]
     fn settings_update_carries_max_teams_and_skips_absent_fields() {

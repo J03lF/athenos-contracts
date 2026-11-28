@@ -41,4 +41,14 @@ quota_storage_mb_per_account?: number | null,
 /**
  * Tickets a person creates per rolling 24 hours; `0` = unlimited.
  */
-quota_tickets_per_day?: number | null, };
+quota_tickets_per_day?: number | null, 
+/**
+ * Hours after its last part before an unfinished upload is removed,
+ * `1..=168` (G-165).
+ */
+attachment_orphan_hours?: number | null, 
+/**
+ * Days an attachment stays in a ticket's trash before the core
+ * removes it for good, `0..=365`; `0` = it stays (G-165).
+ */
+attachment_trash_days?: number | null, };

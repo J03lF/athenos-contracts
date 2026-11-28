@@ -58,6 +58,19 @@ pub const ATTACHMENT_WORKSPACE_MAX_BYTES: usize = 1024 * 1024 * 1024;
 /// trash.
 pub const ATTACHMENTS_PER_TICKET_MAX: usize = 100;
 
+/// Hours after its last part before the core removes an upload that was
+/// never finished (G-165): the platform setting `attachment_orphan_hours`
+/// when nobody set it. Only an unfinished upload is ever "orphaned": a
+/// finished file belongs to its ticket or comment and is never swept.
+pub const ATTACHMENT_ORPHAN_HOURS_DEFAULT: u32 = 24;
+/// The least and the most `attachment_orphan_hours` takes (an hour to a
+/// week).
+pub const ATTACHMENT_ORPHAN_HOURS_MIN: u32 = 1;
+pub const ATTACHMENT_ORPHAN_HOURS_MAX: u32 = 168;
+/// The most `attachment_trash_days` takes; `0` keeps an attachment in the
+/// trash until someone removes it (or its ticket goes).
+pub const ATTACHMENT_TRASH_DAYS_MAX: u32 = 365;
+
 /// An attachment's name, after sanitising.
 pub const ATTACHMENT_NAME_MAX_CHARS: usize = 200;
 

@@ -33,4 +33,14 @@ quota_storage_mb_per_account: number,
 /**
  * `0` = unlimited.
  */
-quota_tickets_per_day: number, };
+quota_tickets_per_day: number, 
+/**
+ * Hours after its last part before an unfinished upload is removed
+ * (G-165). A core before G-165 does not send it: the default then.
+ */
+attachment_orphan_hours: number, 
+/**
+ * Days an attachment stays in a ticket's trash; `0` = it stays until
+ * someone removes it (also what a core before G-165 does).
+ */
+attachment_trash_days: number, };
