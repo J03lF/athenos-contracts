@@ -49,6 +49,7 @@ import type {
   TicketEdit,
   AddTicketCommentRequest,
   MoveTicketRequest,
+  RankTicketRequest,
   MoveTicketProjectRequest,
   MoveTicketProjectResponse,
   TicketCommentResponse,
@@ -452,6 +453,14 @@ export class WorkApiClient {
    */
   moveTicket(id: string, body: MoveTicketRequest): Promise<TicketWriteResponse> {
     return this.http.patch<TicketWriteResponse>(`/work/tickets/${id}/move`, body);
+  }
+  /**
+   * Backlog drag (G-087): the ticket goes directly in front of or after
+   * another ticket of its project, in the one order the board and the
+   * backlog show. `409` when that neighbour left the project.
+   */
+  rankTicket(id: string, body: RankTicketRequest): Promise<TicketWriteResponse> {
+    return this.http.patch<TicketWriteResponse>(`/work/tickets/${id}/rank`, body);
   }
   /**
    * Hand a ticket to someone (or nobody). The new assignee counts against

@@ -44,6 +44,7 @@ export type { MilestoneProgress } from '../generated/work/MilestoneProgress';
 export type { MilestoneResponse } from '../generated/work/MilestoneResponse';
 export type { MilestoneStatus } from '../generated/work/MilestoneStatus';
 export type { MoveTicketRequest } from '../generated/work/MoveTicketRequest';
+export type { RankTicketRequest } from '../generated/work/RankTicketRequest';
 export type { MoveTicketProjectRequest } from '../generated/work/MoveTicketProjectRequest';
 export type { MoveTicketProjectResponse } from '../generated/work/MoveTicketProjectResponse';
 export type { PerUserListQuery } from '../generated/work/PerUserListQuery';

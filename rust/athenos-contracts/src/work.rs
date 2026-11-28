@@ -1295,6 +1295,30 @@ pub struct MoveTicketRequest {
     pub wip_override: Option<crate::status_rules::WipOverride>,
 }
 
+/// `PATCH /work/tickets/:id/rank` (G-087): put the ticket directly in front
+/// of or after another ticket of its project.
+///
+/// A project has one order. The board shows it per column, the backlog per
+/// sprint; a board move (`MoveTicketRequest`) writes the same order. The
+/// place is named by a neighbour, not by an index, so it means the same in
+/// every list that shows the two tickets. Name exactly one of `before` and
+/// `after`. A neighbour that is not a ticket of the same project any more
+/// is a `409`. Like a position on the board it needs no base: the last drag
+/// wins.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export_to = "work/")]
+pub struct RankTicketRequest {
+    /// The ticket this one goes directly in front of.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub before: Option<String>,
+    /// The ticket this one goes directly after.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub after: Option<String>,
+}
+
 /// `PATCH /work/tickets/:id/assign`. `null` (or a missing key) unassigns.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
 #[serde(deny_unknown_fields)]

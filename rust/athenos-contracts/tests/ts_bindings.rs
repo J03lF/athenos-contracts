@@ -207,6 +207,7 @@ fn render(out: &Path) {
         work::PurgedTicketResponse,
         work::UpdateTicketStatusRequest,
         work::MoveTicketRequest,
+        work::RankTicketRequest,
         work::AssignTicketRequest,
         work::TriageTicketRequest,
         work::WorkStatsResponse,
