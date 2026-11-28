@@ -17,6 +17,9 @@
 //! trusted loopback hops therefore lands on the client the edge resolved,
 //! and anything a client managed to put further left is never reached.
 //!
+//! **Counting.** Limits and locks per client count [`ClientIp::key`], not
+//! the address: an IPv6 client is its /64 ([`rate_key`], F-02).
+//!
 //! [`ClientIpLayer`] resolves it once per request and stores [`ClientIp`]
 //! as a request extension; [`ClientIp`] is also an axum extractor (features
 //! `axum` for 0.8, `axum07` for 0.7). The peer comes from axum's
@@ -139,6 +142,30 @@ fn parse_hop(raw: &str) -> Option<IpAddr> {
         .map(|ip| ip.to_canonical())
 }
 
+/// The bits of an IPv6 address that name the client. A provider hands one
+/// line (a home, a server) a /64 or more, so the 2^64 addresses inside it
+/// are one client; counted singly, every limit and lock per client was
+/// free to walk past (F-02). The host gateway counts the same way
+/// (`RateClient::ip`).
+const IPV6_CLIENT_PREFIX_BITS: u32 = 64;
+
+/// What every per-client limit and lock counts `ip` under: an IPv4 address
+/// itself, an IPv6 address by its /64 (`2001:db8:1:2::/64`). An IPv4
+/// address mapped into IPv6 counts as the IPv4 address it is.
+///
+/// Only for counting. Audit and logs name the exact address
+/// ([`ClientIp::as_string`]).
+pub fn rate_key(ip: IpAddr) -> String {
+    match ip.to_canonical() {
+        IpAddr::V4(v4) => v4.to_string(),
+        IpAddr::V6(v6) => {
+            let mask = u128::MAX << (u128::BITS - IPV6_CLIENT_PREFIX_BITS);
+            let network = Ipv6Addr::from(u128::from(v6) & mask);
+            format!("{network}/{IPV6_CLIENT_PREFIX_BITS}")
+        }
+    }
+}
+
 /// The TCP peer, for servers that do not record axum's `ConnectInfo`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PeerAddr(pub SocketAddr);
@@ -170,13 +197,13 @@ impl ClientIp {
         extensions.get::<ClientIp>().copied().unwrap_or_default()
     }
 
-    /// The address as text, or `"unknown"`.
+    /// The key limits and locks count this client under ([`rate_key`]: an
+    /// IPv4 address, an IPv6 /64), or `"unknown"`.
     pub fn key(&self) -> String {
-        self.0
-            .map(|ip| ip.to_string())
-            .unwrap_or_else(|| "unknown".to_string())
+        self.0.map_or_else(|| "unknown".to_string(), rate_key)
     }
 
+    /// The exact address as text, for audit and logs.
     pub fn as_string(&self) -> Option<String> {
         self.0.map(|ip| ip.to_string())
     }
@@ -486,6 +513,33 @@ mod tests {
             TrustedProxies::parse(Some("10.0.0.1, bogus, ::ffff:10.0.0.2")).as_slice(),
             &[ip("10.0.0.1"), ip("10.0.0.2")]
         );
+    }
+
+    /// F-02: one line owns a whole IPv6 /64, so a limit that counts single
+    /// addresses counts nothing. The key is the /64; IPv4 stays as it was,
+    /// and audit and logs keep the exact address.
+    #[test]
+    fn an_ipv6_client_is_keyed_by_its_64() {
+        let key = |raw: &str| ClientIp(Some(ip(raw))).key();
+        assert_eq!(key("2001:db8:1:2::1"), "2001:db8:1:2::/64");
+        assert_eq!(key("2001:db8:1:2:ffff:ffff:ffff:ffff"), "2001:db8:1:2::/64");
+        assert_eq!(key("2001:db8:1:2:1234:5678:9abc:def0"), "2001:db8:1:2::/64");
+        // The neighbouring /64 is another client.
+        assert_eq!(key("2001:db8:1:3::1"), "2001:db8:1:3::/64");
+        assert_eq!(key("::1"), "::/64");
+        // IPv4 is one address, also when it arrives mapped into IPv6.
+        assert_eq!(key("203.0.113.9"), "203.0.113.9");
+        assert_eq!(key("203.0.113.10"), "203.0.113.10");
+        assert_eq!(key("::ffff:203.0.113.9"), "203.0.113.9");
+        assert_eq!(key("127.0.0.1"), "127.0.0.1");
+        assert_eq!(ClientIp(None).key(), "unknown");
+
+        let exact = ClientIp(Some(ip("2001:db8:1:2:1234:5678:9abc:def0")));
+        assert_eq!(
+            exact.as_string().as_deref(),
+            Some("2001:db8:1:2:1234:5678:9abc:def0")
+        );
+        assert_eq!(rate_key(ip("2001:db8:1:2::9")), exact.key());
     }
 
     #[tokio::test]

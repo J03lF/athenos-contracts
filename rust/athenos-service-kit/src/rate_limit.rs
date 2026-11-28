@@ -419,7 +419,8 @@ pub fn token_key(token: &str) -> String {
     format!("token:{}", &digest[..TOKEN_KEY_HEX])
 }
 
-/// The key for a client address: `ip:<address>` or `ip:unknown`.
+/// The key for a client address: `ip:<address>`, for IPv6 `ip:<its /64>`
+/// ([`crate::client_ip::rate_key`], F-02), or `ip:unknown`.
 pub fn ip_key(client: &ClientIp) -> String {
     format!("ip:{}", client.key())
 }
@@ -1207,6 +1208,54 @@ mod tests {
         .layer(inner);
         assert_eq!(status(&credential, "203.0.113.1", None).await, 200);
         assert_eq!(status(&credential, "203.0.113.1", None).await, 429);
+    }
+
+    /// F-02: walking through the addresses of one IPv6 /64 buys no fresh
+    /// bucket, for requests and for open streams alike; the next /64 and
+    /// every IPv4 address are counted on their own as before.
+    #[tokio::test]
+    async fn the_addresses_of_one_ipv6_64_share_a_bucket() {
+        let limiter = Arc::new(RateLimiter::new(1000));
+        let credential = layer(
+            RateClass::Credential,
+            RateRule::per_minute(2),
+            Arc::clone(&limiter),
+        )
+        .layer(tower::service_fn(ok));
+        assert_eq!(status(&credential, "2001:db8:1:1::1", None).await, 200);
+        assert_eq!(status(&credential, "2001:db8:1:1::2", None).await, 200);
+        for rotated in ["2001:db8:1:1::3", "2001:db8:1:1:dead:beef:0:4"] {
+            assert_eq!(status(&credential, rotated, None).await, 429, "{rotated}");
+        }
+        assert_eq!(limiter.len(), 1, "one bucket for the whole /64");
+        assert_eq!(status(&credential, "2001:db8:1:2::1", None).await, 200);
+        for neighbour in ["203.0.113.1", "203.0.113.2", "203.0.113.3"] {
+            assert_eq!(status(&credential, neighbour, None).await, 200);
+        }
+        assert_eq!(
+            ip_key(&ClientIp(Some("2001:db8:1:1::2".parse().unwrap()))),
+            "ip:2001:db8:1:1::/64"
+        );
+        // A bearer nobody verified falls back to the same key.
+        let verified = VerifiedCallers::default();
+        assert_eq!(
+            verified.key(
+                Some("forged"),
+                &ClientIp(Some("2001:db8:1:1::7".parse().unwrap()))
+            ),
+            "ip:2001:db8:1:1::/64"
+        );
+
+        let slots = Arc::new(ConcurrencyLimiter::new(100));
+        let streams = streaming(&slots, 2);
+        let first = open(&streams, "2001:db8:1:1::1").await;
+        let second = open(&streams, "2001:db8:1:1::2").await;
+        assert!(first.body().holds_slot() && second.body().holds_slot());
+        let refused = open(&streams, "2001:db8:1:1::3").await;
+        assert_eq!(refused.status(), http::StatusCode::TOO_MANY_REQUESTS);
+        assert_eq!(slots.open("stream:ip:2001:db8:1:1::/64"), 2);
+        let elsewhere = open(&streams, "2001:db8:1:2::1").await;
+        assert_eq!(elsewhere.status(), http::StatusCode::OK);
     }
 
     /// S1 (3.6b): by default a bearer buys no bucket of its own — a fresh
