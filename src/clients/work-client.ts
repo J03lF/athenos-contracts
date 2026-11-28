@@ -52,6 +52,7 @@ import type {
   MoveTicketProjectRequest,
   MoveTicketProjectResponse,
   TicketCommentResponse,
+  TicketCommentsQuery,
   UpdateTicketStatusRequest,
   WatchStateResponse,
   WorkStatsResponse,
@@ -372,11 +373,36 @@ export class WorkApiClient {
   ): Promise<TicketWriteResponse> {
     return this.http.patch<TicketWriteResponse>(`/work/tickets/${id}/status`, body);
   }
-  /** Comments on a ticket, oldest first. */
+  /**
+   * The newest comments on a ticket (one page, `COMMENT_PAGE_DEFAULT_LIMIT`
+   * of them), oldest first. A thread with more needs
+   * `listTicketCommentPage` to reach the older ones.
+   */
   listTicketComments(id: string): Promise<TicketCommentResponse[]> {
     return this.http
       .get<ApiEnvelope<TicketCommentResponse[]>>(`/work/tickets/${id}/comments`)
       .then(unwrap);
+  }
+
+  /**
+   * One page of a ticket's comments (G-164): without `cursor` the newest
+   * ones, with the `meta.next_cursor` of a page as `cursor` the ones
+   * before it. `data` is oldest first; `meta.next_cursor` is `null` once
+   * the ticket's first comment is in the page.
+   */
+  listTicketCommentPage(
+    id: string,
+    query: TicketCommentsQuery = {},
+    init: RequestOptions = {},
+  ): Promise<Page<TicketCommentResponse>> {
+    const params = new URLSearchParams();
+    if (query.limit != null) params.set('limit', String(query.limit));
+    if (query.cursor) params.set('cursor', query.cursor);
+    const qs = params.toString() ? `?${params.toString()}` : '';
+    return this.http.get<Page<TicketCommentResponse>>(
+      `/work/tickets/${encodeURIComponent(id)}/comments${qs}`,
+      { signal: init.signal },
+    );
   }
 
   addTicketComment(

@@ -1413,7 +1413,44 @@ pub struct InboxResponse {
 // Comments
 // ============================================================
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+// `GET /work/tickets/:id/comments` ([`TicketCommentsQuery`]) answers a
+// [`TicketCommentPage`]: the newest [`COMMENT_PAGE_DEFAULT_LIMIT`] comments
+// of the ticket (G-164), in the order a thread reads (oldest of the page
+// first). `meta.next_cursor` is the way to the comments before them: sent
+// back as `cursor` it answers the page of older ones, `null` once the
+// ticket's first comment is in the page. The answer keeps the `data` array
+// it always had, so a client that reads only `data` sees the newest page.
+
+/// Comments per page when the query names none (G-164).
+pub const COMMENT_PAGE_DEFAULT_LIMIT: u32 = 50;
+/// The most comments one page holds; a larger `limit` is clamped.
+pub const COMMENT_PAGE_MAX_LIMIT: u32 = 200;
+/// The longest cursor of the comment list the server hands out or reads
+/// (`<microseconds>_<id>`).
+pub const COMMENT_CURSOR_MAX_CHARS: usize = 64;
+
+/// `GET /work/tickets/:id/comments`: one page of the ticket's comments,
+/// the newest ones first asked for, older ones by `cursor`.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq, ToSchema, TS)]
+#[ts(export_to = "work/", optional_fields)]
+pub struct TicketCommentsQuery {
+    /// Comments per page: 1 to [`COMMENT_PAGE_MAX_LIMIT`] (more is
+    /// clamped), default [`COMMENT_PAGE_DEFAULT_LIMIT`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub limit: Option<u32>,
+    /// The `meta.next_cursor` of the page before: the comments older than
+    /// that page's. Opaque, at most [`COMMENT_CURSOR_MAX_CHARS`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cursor: Option<String>,
+}
+
+/// The answer of `GET /work/tickets/:id/comments`: the page itself
+/// (`{ "data": [...], "meta": { "next_cursor", "limit" } }`). `data` is
+/// oldest first; `meta.next_cursor` leads to the comments before `data[0]`
+/// and is `null` when there are none.
+pub type TicketCommentPage = crate::listing::Page<TicketCommentResponse>;
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, ToSchema, TS)]
 #[ts(export_to = "work/")]
 pub struct TicketCommentResponse {
     pub id: String,
@@ -1910,6 +1947,35 @@ pub struct ProjectReportResponse {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn a_comment_page_keeps_the_data_array_and_names_the_way_to_older_ones() {
+        let page = TicketCommentPage {
+            data: vec![TicketCommentResponse {
+                id: "c".into(),
+                ticket_id: "t".into(),
+                author_id: "u".into(),
+                author_deleted: None,
+                body: "Hi".into(),
+                created_at: "2026-10-29T00:00:00Z".into(),
+                edited_at: None,
+            }],
+            meta: crate::listing::PageMeta {
+                next_cursor: Some("1_0".into()),
+                limit: COMMENT_PAGE_DEFAULT_LIMIT,
+                total: None,
+                facets: None,
+            },
+        };
+        let json = serde_json::to_value(&page).unwrap();
+        // What a client of before the paging reads: `data`, an array.
+        assert_eq!(json["data"][0]["id"], json!("c"));
+        assert_eq!(json["meta"], json!({ "next_cursor": "1_0", "limit": 50 }));
+        // The query: both parts optional, nothing sent for what is absent.
+        let query: TicketCommentsQuery = serde_json::from_value(json!({})).unwrap();
+        assert_eq!(query, TicketCommentsQuery::default());
+        assert_eq!(serde_json::to_value(&query).unwrap(), json!({}));
+    }
 
     #[test]
     fn a_comment_names_a_deleted_author_only_when_there_is_one() {

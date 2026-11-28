@@ -16,6 +16,12 @@ export const COMMENT_MIN_CHARS = 2;
 /** A comment, after trimming. */
 export const COMMENT_MAX_CHARS = 4000;
 
+/** Comments per page of a ticket's thread when the query names none. */
+export const COMMENT_PAGE_DEFAULT_LIMIT = 50;
+
+/** The most comments one page of a ticket's thread holds. */
+export const COMMENT_PAGE_MAX_LIMIT = 200;
+
 /** The note of a time booking. */
 export const WORK_LOG_NOTE_MAX_CHARS = 500;
 

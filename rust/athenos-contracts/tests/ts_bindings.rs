@@ -196,6 +196,9 @@ fn render(out: &Path) {
         work::MoveTicketProjectResponse,
         work::TicketProjectMove,
         work::DeletedTicketResponse,
+        // work: a ticket's comments by page (G-164)
+        work::TicketCommentsQuery,
+        listing::Page<work::TicketCommentResponse>,
         // work: the ticket trash (N-19)
         work::TicketTrashQuery,
         work::TrashedTicketResponse,
@@ -1199,6 +1202,16 @@ fn limits_ts() -> String {
             "COMMENT_MAX_CHARS",
             "A comment, after trimming.",
             COMMENT_MAX_CHARS,
+        ),
+        (
+            "COMMENT_PAGE_DEFAULT_LIMIT",
+            "Comments per page of a ticket's thread when the query names none.",
+            athenos_contracts::work::COMMENT_PAGE_DEFAULT_LIMIT as usize,
+        ),
+        (
+            "COMMENT_PAGE_MAX_LIMIT",
+            "The most comments one page of a ticket's thread holds.",
+            athenos_contracts::work::COMMENT_PAGE_MAX_LIMIT as usize,
         ),
         (
             "WORK_LOG_NOTE_MAX_CHARS",

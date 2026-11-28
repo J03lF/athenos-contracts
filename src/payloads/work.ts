@@ -63,6 +63,7 @@ export type { SprintResponse } from '../generated/work/SprintResponse';
 export type { SprintStatus } from '../generated/work/SprintStatus';
 export type { StatusShareResponse } from '../generated/work/StatusShareResponse';
 export type { TicketCommentResponse } from '../generated/work/TicketCommentResponse';
+export type { TicketCommentsQuery } from '../generated/work/TicketCommentsQuery';
 export type { TicketLinkDeletedResponse } from '../generated/work/TicketLinkDeletedResponse';
 export type { TicketLinkResponse } from '../generated/work/TicketLinkResponse';
 export type { TicketPriority } from '../generated/work/TicketPriority';
