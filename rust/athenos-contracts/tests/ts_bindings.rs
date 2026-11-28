@@ -387,6 +387,10 @@ fn render(out: &Path) {
         docs::DocEdit,
         docs::DocListQuery,
         docs::DocSort,
+        docs::DocRevisionSummaryResponse,
+        docs::DocRevisionResponse,
+        docs::DocRevisionsQuery,
+        docs::RestoreDocRevisionRequest,
         // policy (3.8a)
         policy::Action,
         policy::ActionKind,

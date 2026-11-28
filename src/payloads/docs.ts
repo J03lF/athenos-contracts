@@ -16,6 +16,12 @@
 /** The most a page body may hold, in UTF-8 bytes. */
 export const DOC_MAX_BODY_BYTES = 48 * 1024;
 export const DOC_MAX_TITLE_CHARS = 200;
+/** Saves of one person within this many seconds of the first are one version (G-098). */
+export const DOC_REVISION_MERGE_SECONDS = 600;
+/** Versions per page of the list when the query names none. */
+export const DOC_REVISION_PAGE_DEFAULT_LIMIT = 30;
+/** The most versions one page of the list holds; more is clamped. */
+export const DOC_REVISION_PAGE_MAX_LIMIT = 100;
 
 export type { CreateDocCollectionRequest } from '../generated/docs/CreateDocCollectionRequest';
 export type { CreateDocRequest } from '../generated/docs/CreateDocRequest';
@@ -30,3 +36,7 @@ export type { UpdateDocCollectionRequest } from '../generated/docs/UpdateDocColl
 export type { UpdateDocRequest } from '../generated/docs/UpdateDocRequest';
 export type { DocEdit } from '../generated/docs/DocEdit';
 export type { DocExpected } from '../generated/docs/DocExpected';
+export type { DocRevisionSummaryResponse } from '../generated/docs/DocRevisionSummaryResponse';
+export type { DocRevisionResponse } from '../generated/docs/DocRevisionResponse';
+export type { DocRevisionsQuery } from '../generated/docs/DocRevisionsQuery';
+export type { RestoreDocRevisionRequest } from '../generated/docs/RestoreDocRevisionRequest';

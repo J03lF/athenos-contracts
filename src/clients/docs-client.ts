@@ -6,9 +6,14 @@ import type {
   DocListQuery,
   DocListResponse,
   DocResponse,
+  DocRevisionResponse,
+  DocRevisionSummaryResponse,
+  DocRevisionsQuery,
+  RestoreDocRevisionRequest,
   UpdateDocCollectionRequest,
   UpdateDocRequest,
 } from '../payloads/docs';
+import type { Page } from '../payloads/ticket-list';
 import type { AthenosHttpClient } from '../http';
 
 interface ApiEnvelope<T> {
@@ -105,5 +110,47 @@ export class DocsApiClient {
   /** Archives the page; its slug stays reserved. */
   delete(id: string): Promise<void> {
     return this.http.delete(`/work/docs/${id}`).then(() => undefined);
+  }
+
+  /**
+   * A page's versions, the newest first (G-098). `meta.next_cursor` reads
+   * the older ones; `null` on the last page.
+   */
+  listRevisions(
+    id: string,
+    query: DocRevisionsQuery = {},
+  ): Promise<Page<DocRevisionSummaryResponse>> {
+    const params = new URLSearchParams();
+    if (query.limit !== undefined) params.set('limit', String(query.limit));
+    if (query.cursor) params.set('cursor', query.cursor);
+    const qs = params.toString();
+    return this.http.get<Page<DocRevisionSummaryResponse>>(
+      `/work/docs/${id}/revisions${qs ? `?${qs}` : ''}`,
+    );
+  }
+
+  /** One version with its text. */
+  getRevision(id: string, revisionId: string): Promise<DocRevisionResponse> {
+    return this.http
+      .get<ApiEnvelope<DocRevisionResponse>>(`/work/docs/${id}/revisions/${revisionId}`)
+      .then(unwrap);
+  }
+
+  /**
+   * The page takes a version's title and text again: a save like any
+   * other (a `409` when someone changed the page since `expected`), and a
+   * version of its own.
+   */
+  restoreRevision(
+    id: string,
+    revisionId: string,
+    body: RestoreDocRevisionRequest,
+  ): Promise<DocResponse> {
+    return this.http
+      .post<ApiEnvelope<DocResponse>>(
+        `/work/docs/${id}/revisions/${revisionId}/restore`,
+        body,
+      )
+      .then(unwrap);
   }
 }

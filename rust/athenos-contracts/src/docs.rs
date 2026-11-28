@@ -293,6 +293,102 @@ pub enum DocSort {
     Title,
 }
 
+// ---------------------------------------------------------------------
+// Versions of a page (G-098)
+// ---------------------------------------------------------------------
+//
+// Every save of a page's title or text keeps the page as it then stood: a
+// version, numbered per page from 1 (`seq`). Saves of one person within
+// [`DOC_REVISION_MERGE_SECONDS`] of the first of them are one version (the
+// last of them is what it holds). Restoring a version is a save like any
+// other, with the same base (`expected`) and the same `409`; it is always a
+// version of its own. Whoever reads the page reads its versions, whoever
+// edits it restores one. An archived page answers none (`404`).
+
+/// Saves of one person within this many seconds of the first are one
+/// version.
+pub const DOC_REVISION_MERGE_SECONDS: u32 = 600;
+/// Versions per page of the list when the query names none.
+pub const DOC_REVISION_PAGE_DEFAULT_LIMIT: u32 = 30;
+/// The most versions one page of the list holds; more is clamped.
+pub const DOC_REVISION_PAGE_MAX_LIMIT: u32 = 100;
+/// The longest cursor the version list hands out or reads.
+pub const DOC_REVISION_CURSOR_MAX_CHARS: usize = 20;
+
+/// A version of a page in the list: everything but the text.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, ToSchema, TS)]
+#[ts(export_to = "docs/")]
+pub struct DocRevisionSummaryResponse {
+    pub id: String,
+    pub doc_id: String,
+    /// The version's number in its page, from 1, without reuse.
+    pub seq: i64,
+    /// The page's title in this version.
+    pub title: String,
+    /// Who saved it. For a page from before versions existed, the first
+    /// version is the page as it stood, by its last editor.
+    pub author_id: String,
+    /// `None` when the author's user record is gone.
+    pub author_name: Option<String>,
+    /// The first save of the version.
+    pub created_at: String,
+    /// Its last save (later saves of the same person within the window).
+    pub updated_at: String,
+    /// The number of the version this one brought back, if it is a
+    /// restore.
+    pub restored_seq: Option<i64>,
+}
+
+/// A whole version: `GET /work/docs/:id/revisions/:revision_id`.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, ToSchema, TS)]
+#[ts(export_to = "docs/")]
+pub struct DocRevisionResponse {
+    pub id: String,
+    pub doc_id: String,
+    pub seq: i64,
+    pub title: String,
+    /// Markdown source, as the page held it. Render it sanitised.
+    pub body_md: String,
+    pub author_id: String,
+    pub author_name: Option<String>,
+    pub created_at: String,
+    pub updated_at: String,
+    pub restored_seq: Option<i64>,
+}
+
+/// Query of `GET /work/docs/:id/revisions`: the newest versions first.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, Serialize, ToSchema, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export_to = "docs/", optional_fields)]
+pub struct DocRevisionsQuery {
+    /// 1 to [`DOC_REVISION_PAGE_MAX_LIMIT`] (more is clamped), default
+    /// [`DOC_REVISION_PAGE_DEFAULT_LIMIT`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub limit: Option<u32>,
+    /// What `meta.next_cursor` of the page before said; absent for the
+    /// newest versions.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cursor: Option<String>,
+}
+
+/// One page of a page's versions, the newest first. `meta.next_cursor` is
+/// `null` on the last one; `meta.total` is absent.
+pub type DocRevisionPage = crate::listing::Page<DocRevisionSummaryResponse>;
+
+/// `POST /work/docs/:id/revisions/:revision_id/restore`: the page takes
+/// the version's title and text again. `expected` is the base of a page
+/// edit ([`DocExpected`]) and names both the title and the text, by hash,
+/// as the client last read them (a `400` otherwise): a title or text
+/// someone changed since is a `409` `ATH-RES-003` with the page as it is
+/// now, and nothing is written. Answers the page, like
+/// `PATCH /work/docs/:id`.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, ToSchema, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export_to = "docs/")]
+pub struct RestoreDocRevisionRequest {
+    pub expected: DocExpected,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -337,5 +433,29 @@ mod tests {
                 "{refused}"
             );
         }
+    }
+
+    #[test]
+    fn a_restore_names_only_its_base_and_a_revision_query_only_its_page() {
+        let hash = "0".repeat(64);
+        let restore: Result<RestoreDocRevisionRequest, _> = serde_json::from_value(
+            serde_json::json!({ "expected": { "title": hash, "body_md": hash } }),
+        );
+        assert!(restore.is_ok_and(|r| r.expected.body_md.is_some()));
+        assert!(
+            serde_json::from_value::<RestoreDocRevisionRequest>(serde_json::json!({})).is_err()
+        );
+        assert!(serde_json::from_value::<RestoreDocRevisionRequest>(
+            serde_json::json!({ "force": true })
+        )
+        .is_err());
+        assert!(serde_json::from_value::<DocRevisionsQuery>(
+            serde_json::json!({ "limit": 10, "cursor": "7" })
+        )
+        .is_ok());
+        assert!(
+            serde_json::from_value::<DocRevisionsQuery>(serde_json::json!({ "before": 7 }))
+                .is_err()
+        );
     }
 }
