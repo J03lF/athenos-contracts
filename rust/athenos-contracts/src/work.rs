@@ -1891,6 +1891,58 @@ pub struct AddWorkLogRequest {
     pub note: Option<String>,
 }
 
+/// `PATCH /work/worklogs/:id` (G-112): change a booking's minutes, the
+/// moment its work began, or its note. A field that is not sent stays;
+/// `note: null` clears the note.
+///
+/// One's own booking with `time.log`, anyone's with `time.moderate`
+/// (`time.edit`). The booking stays its booker's, whoever edits it.
+///
+/// `started_at` follows the rule of a new booking: never a later day,
+/// never before the year 2000. It is only checked when it changes.
+///
+/// A field someone else changed since `expected` was read is a `409`
+/// `ATH-RES-003` whose `details.current` is the booking as it is now
+/// ([`WorkLogResponse`]); nothing is written. An edit that changes
+/// nothing answers the booking and writes no line.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export_to = "work/")]
+pub struct UpdateWorkLogRequest {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub minutes: Option<i32>,
+    /// RFC 3339.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub started_at: Option<String>,
+    /// A new note; `null` clears it.
+    #[serde(default, skip_serializing_if = "Patch::is_absent")]
+    pub note: Patch<String>,
+    /// The base of the fields that change (step 3.7).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub expected: Option<WorkLogExpected>,
+}
+
+/// What a booking's edit is based on: the values the client read, per
+/// field it changes.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export_to = "work/")]
+pub struct WorkLogExpected {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub minutes: Option<i32>,
+    /// RFC 3339, as the booking carried it (compared as a moment).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub started_at: Option<String>,
+    /// The note read; `null` for "there was none".
+    #[serde(default, skip_serializing_if = "Patch::is_absent")]
+    pub note: Patch<String>,
+}
+
 // ============================================================
 // Reports
 // ============================================================

@@ -61,6 +61,7 @@ const RECORDED: &[(u32, &str)] = &[
     (8, "8cc66fc3572a3d92"),
     (9, "9f46cbff63e62ba8"),
     (10, "3ec305f9f6d68439"),
+    (11, "db5ab3c5621567a2"),
 ];
 
 /// Subjects, in the table's column order.
@@ -145,6 +146,7 @@ const TABLE: &[(Action, [Cell; 16])] = &[
     (Action::DocWrite,             [Y,   Y,   Y,   N,   Y,   Y,   N,   N,   N,   Y,   N,   Y,   N,   N,   N,   N]),
     (Action::ProjectEdit,          [Y,   Y,   Own, N,   Y,   Y,   N,   N,   N,   Own, N,   Y,   N,   N,   N,   N]),
     (Action::TicketDelete,         [Y,   Y,   Own, N,   Y,   Y,   N,   N,   N,   Own, Own, Y,   N,   N,   N,   N]),
+    (Action::TimeEdit,             [Y,   Y,   Own, N,   Y,   Y,   N,   N,   N,   Own, Own, Y,   N,   N,   N,   N]),
     (Action::TimeDelete,           [Y,   Y,   Own, N,   Y,   Y,   N,   N,   N,   Own, Own, Y,   N,   N,   N,   N]),
     (Action::DocDelete,            [Y,   Y,   Own, N,   Y,   Y,   N,   N,   N,   Own, N,   Y,   N,   N,   N,   N]),
     (Action::DocCollectionManage,  [Y,   Y,   Own, N,   Y,   Y,   N,   N,   N,   Own, N,   Y,   N,   N,   N,   N]),

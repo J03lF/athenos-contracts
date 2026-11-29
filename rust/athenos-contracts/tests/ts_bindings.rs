@@ -248,6 +248,8 @@ fn render(out: &Path) {
         work::WorkLogResponse,
         work::WorkLogListResponse,
         work::AddWorkLogRequest,
+        work::UpdateWorkLogRequest,
+        work::WorkLogExpected,
         work::BurndownPointResponse,
         work::VelocityEntryResponse,
         work::FlowPointResponse,

@@ -225,6 +225,7 @@ impl IntegrationEvent {
             | A::TicketMentioned
             | A::TicketLinked
             | A::TicketWorkLogged
+            | A::TicketWorkLogEdited
             | A::TicketDueFollowedSprint
             | A::TicketAttachmentAdded
             | A::TicketAttachmentRemoved

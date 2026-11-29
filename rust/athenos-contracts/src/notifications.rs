@@ -116,6 +116,7 @@ impl NotificationEvent {
             | A::TicketLinked
             | A::TicketLabeled
             | A::TicketWorkLogged
+            | A::TicketWorkLogEdited
             | A::TicketMovedProject
             | A::TicketSprintAssigned
             | A::TicketSprintUnassigned

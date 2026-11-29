@@ -7,6 +7,7 @@ import type {
   AddWorkLogRequest,
   CompleteSprintRequest,
   UpdateSprintRequest,
+  UpdateWorkLogRequest,
   UpdateSprintResponse,
   CreateMilestoneRequest,
   MilestoneResponse,
@@ -601,6 +602,14 @@ export class WorkApiClient {
     return this.http
       .post<ApiEnvelope<WorkLogResponse>>(`/work/tickets/${ticketId}/worklogs`, body)
       .then(unwrap);
+  }
+  /**
+   * Change a booking (G-112). A field changed by someone else since
+   * `expected` was read is a 409 `ATH-RES-003` with the booking as it is
+   * now in `details.current`.
+   */
+  updateWorkLog(id: string, body: UpdateWorkLogRequest): Promise<WorkLogResponse> {
+    return this.http.patch<ApiEnvelope<WorkLogResponse>>(`/work/worklogs/${id}`, body).then(unwrap);
   }
   deleteWorkLog(id: string): Promise<void> {
     return this.http.delete(`/work/worklogs/${id}`).then(() => undefined);

@@ -44,7 +44,7 @@ use crate::workspace::WorkspaceMemberRole;
 
 /// The rules' revision. Bumped whenever a verdict in the matrix changes
 /// (`tests/policy_matrix.rs` keeps the history).
-pub const POLICY_REVISION: u32 = 10;
+pub const POLICY_REVISION: u32 = 11;
 
 /// The most an open link may grant (J6). Admins and owners are invited by
 /// email only: a forwarded link must not hand out the workspace.
@@ -712,6 +712,10 @@ pub enum Action {
     CommentModerate,
     #[serde(rename = "time.log")]
     TimeLog,
+    /// Change a booking's minutes, day or note (G-112). Facts: `owns`
+    /// (the booker).
+    #[serde(rename = "time.edit")]
+    TimeEdit,
     /// Facts: `owns` (the author).
     #[serde(rename = "time.delete")]
     TimeDelete,
@@ -794,7 +798,7 @@ pub enum Fact {
 
 impl Action {
     /// Every action, in wire order.
-    pub const ALL: [Action; 50] = [
+    pub const ALL: [Action; 51] = [
         Action::AdminAccess,
         Action::WorkspaceCreate,
         Action::SlaRead,
@@ -830,6 +834,7 @@ impl Action {
         Action::CommentDelete,
         Action::CommentModerate,
         Action::TimeLog,
+        Action::TimeEdit,
         Action::TimeDelete,
         Action::TimeModerate,
         Action::TicketCheck,
@@ -887,6 +892,7 @@ impl Action {
             Action::CommentDelete => "comment.delete",
             Action::CommentModerate => "comment.moderate",
             Action::TimeLog => "time.log",
+            Action::TimeEdit => "time.edit",
             Action::TimeDelete => "time.delete",
             Action::TimeModerate => "time.moderate",
             Action::TicketCheck => "ticket.check",
@@ -931,6 +937,7 @@ impl Action {
             | Action::CommentDelete
             | Action::CommentModerate
             | Action::TimeLog
+            | Action::TimeEdit
             | Action::TimeDelete
             | Action::TimeModerate
             | Action::AttachmentAdd
@@ -962,6 +969,7 @@ impl Action {
             | Action::TicketDelete
             | Action::CommentEdit
             | Action::CommentDelete
+            | Action::TimeEdit
             | Action::TimeDelete
             | Action::EventDelete
             | Action::AttachmentDelete
@@ -1108,7 +1116,9 @@ pub const fn requires(action: Action) -> Need {
         },
         Action::CommentModerate => Need::One(P::CommentModerate),
         Action::TimeLog => Need::One(P::TimeLog),
-        Action::TimeDelete => Need::OwnOrAny {
+        // One's own booking stays one's own to correct and to remove;
+        // anyone's with "Fremde Zeiten bearbeiten".
+        Action::TimeEdit | Action::TimeDelete => Need::OwnOrAny {
             own: Gate::Needs(P::TimeLog),
             any: Gate::Needs(P::TimeModerate),
         },
@@ -2041,7 +2051,7 @@ mod tests {
                 serde_json::from_value(serde_json::json!(action.as_str())).expect("parse");
             assert_eq!(back, action);
         }
-        assert_eq!(seen.len(), 50);
+        assert_eq!(seen.len(), 51);
     }
 
     #[test]

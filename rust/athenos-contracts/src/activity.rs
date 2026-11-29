@@ -79,6 +79,11 @@ pub enum ActivityAction {
     TicketLinked,
     TicketLabeled,
     TicketWorkLogged,
+    /// A booking's minutes, day or note changed (G-112), by its booker or
+    /// by someone who may edit others' time. metadata `{ work_log_id,
+    /// minutes, changed }`: the minutes after the edit and the names of
+    /// the fields that changed; a note's text is not copied.
+    TicketWorkLogEdited,
     TicketMovedProject,
     TicketSprintAssigned,
     TicketSprintUnassigned,
@@ -221,6 +226,7 @@ impl ActivityAction {
         Self::TicketLinked,
         Self::TicketLabeled,
         Self::TicketWorkLogged,
+        Self::TicketWorkLogEdited,
         Self::TicketMovedProject,
         Self::TicketSprintAssigned,
         Self::TicketSprintUnassigned,
@@ -319,6 +325,7 @@ impl ActivityAction {
             Self::TicketLinked => "ticket_linked",
             Self::TicketLabeled => "ticket_labeled",
             Self::TicketWorkLogged => "ticket_work_logged",
+            Self::TicketWorkLogEdited => "ticket_work_log_edited",
             Self::TicketMovedProject => "ticket_moved_project",
             Self::TicketSprintAssigned => "ticket_sprint_assigned",
             Self::TicketSprintUnassigned => "ticket_sprint_unassigned",

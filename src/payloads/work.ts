@@ -90,6 +90,8 @@ export type { UpdateTicketStatusRequest } from '../generated/work/UpdateTicketSt
 export type { VelocityEntryResponse } from '../generated/work/VelocityEntryResponse';
 export type { WatchStateResponse } from '../generated/work/WatchStateResponse';
 export type { WorkActivityEntryResponse } from '../generated/work/WorkActivityEntryResponse';
+export type { UpdateWorkLogRequest } from '../generated/work/UpdateWorkLogRequest';
+export type { WorkLogExpected } from '../generated/work/WorkLogExpected';
 export type { WorkLogListResponse } from '../generated/work/WorkLogListResponse';
 export type { WorkLogResponse } from '../generated/work/WorkLogResponse';
 export type { WorkScopeQuery } from '../generated/work/WorkScopeQuery';

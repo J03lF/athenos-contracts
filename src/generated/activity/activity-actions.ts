@@ -17,6 +17,7 @@ export const ACTIVITY_ACTIONS: readonly ActivityAction[] = [
   "ticket_linked",
   "ticket_labeled",
   "ticket_work_logged",
+  "ticket_work_log_edited",
   "ticket_moved_project",
   "ticket_sprint_assigned",
   "ticket_sprint_unassigned",
