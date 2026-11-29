@@ -15,6 +15,8 @@ import type {
   ChangePasswordResponse,
   DeleteAccountRequest,
   DeleteAccountResponse,
+  SendFeedbackRequest,
+  SendFeedbackResponse,
 } from '../payloads/account';
 import type { AthenosHttpClient, RequestOptions } from '../http';
 
@@ -112,6 +114,17 @@ export class UserApiClient {
     return this.http
       .post<ApiEnvelope<ChangePasswordResponse>>('/user/account/password', body)
       .then(unwrap);
+  }
+
+  /**
+   * Feedback for the people who run this installation (G-153): the core
+   * mails the text, the person's name and address, the page and the
+   * version to its platform admins and keeps no copy. Too many today:
+   * `429 ATH-FEEDBACK-001`; no mail goes out now: `503 ATH-FEEDBACK-002`
+   * (nothing was sent, keep the text).
+   */
+  sendFeedback(body: SendFeedbackRequest): Promise<SendFeedbackResponse> {
+    return this.http.post<ApiEnvelope<SendFeedbackResponse>>('/user/feedback', body).then(unwrap);
   }
 }
 
