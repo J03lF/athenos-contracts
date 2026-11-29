@@ -82,7 +82,9 @@ pub enum ActivityAction {
     /// A booking's minutes, day or note changed (G-112), by its booker or
     /// by someone who may edit others' time. metadata `{ work_log_id,
     /// minutes, changed }`: the minutes after the edit and the names of
-    /// the fields that changed; a note's text is not copied.
+    /// the fields that changed, plus `minutes_before` when the minutes
+    /// changed and `started_at` / `started_at_before` (UTC, to the
+    /// microsecond) when the start moved; a note's text is not copied.
     TicketWorkLogEdited,
     TicketMovedProject,
     TicketSprintAssigned,

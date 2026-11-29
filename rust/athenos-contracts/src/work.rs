@@ -1856,7 +1856,7 @@ pub struct SetLabelsRequest {
 // ============================================================
 
 /// Time someone booked on a ticket.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, ToSchema, TS)]
 #[ts(export_to = "work/")]
 pub struct WorkLogResponse {
     pub id: String,
@@ -1941,6 +1941,80 @@ pub struct WorkLogExpected {
     /// The note read; `null` for "there was none".
     #[serde(default, skip_serializing_if = "Patch::is_absent")]
     pub note: Patch<String>,
+}
+
+// ---- My time (G-113) ----
+//
+// `GET /work/workspaces/:workspace_id/worklogs/mine` ([`MyWorkLogsQuery`])
+// answers a [`MyWorkLogsPage`]: the caller's own bookings of the workspace
+// whose work began in `[from, to)`, newest start first, keyset-paged. Every
+// member reads their own (`403` otherwise); nobody reads another person's
+// here. A booking on a ticket in the trash is left out, as the ticket is.
+
+/// Bookings per page of "my time" when the query names none.
+pub const MY_WORK_LOGS_DEFAULT_LIMIT: u32 = 100;
+/// The most bookings one page of "my time" holds; more is clamped.
+pub const MY_WORK_LOGS_MAX_LIMIT: u32 = 200;
+/// The longest stretch one query of "my time" spans (`to - from`), in
+/// days: a week grid asks for seven, a month for at most 31. Longer is a
+/// `400`.
+pub const MY_WORK_LOGS_MAX_DAYS: i64 = 92;
+/// The longest cursor of "my time" the server hands out or reads.
+pub const MY_WORK_LOGS_CURSOR_MAX_CHARS: usize = 128;
+
+/// `GET /work/workspaces/:workspace_id/worklogs/mine`: the caller's own
+/// bookings whose work began in `[from, to)`.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq, ToSchema, TS)]
+#[ts(export_to = "work/", optional_fields)]
+pub struct MyWorkLogsQuery {
+    /// RFC 3339: the first moment of the stretch (the start of the first
+    /// day in the reader's time zone).
+    pub from: String,
+    /// RFC 3339: the first moment after the stretch; later than `from`, by
+    /// at most [`MY_WORK_LOGS_MAX_DAYS`] days.
+    pub to: String,
+    /// Bookings per page: 1 to [`MY_WORK_LOGS_MAX_LIMIT`] (more is
+    /// clamped), default [`MY_WORK_LOGS_DEFAULT_LIMIT`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub limit: Option<u32>,
+    /// The `meta.next_cursor` of the page before, with the same `from`
+    /// and `to`; opaque.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cursor: Option<String>,
+}
+
+/// One of the caller's bookings with the ticket it is on: a row of
+/// `GET /work/workspaces/:workspace_id/worklogs/mine`.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, ToSchema, TS)]
+#[ts(export_to = "work/")]
+pub struct MyWorkLogResponse {
+    /// The booking, as the ticket's own list answers it.
+    pub log: WorkLogResponse,
+    /// `WEB-12`.
+    pub ticket_key: String,
+    pub ticket_title: String,
+    pub project_id: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, ToSchema, TS)]
+#[ts(export_to = "work/")]
+pub struct MyWorkLogsMeta {
+    /// The cursor of the next page; `null` on the last one.
+    pub next_cursor: Option<String>,
+    /// The page size the server applied (after clamping).
+    pub limit: u32,
+    /// The minutes of every booking in `[from, to)`, whatever the page.
+    pub total_minutes: i64,
+}
+
+/// The answer of `GET /work/workspaces/:workspace_id/worklogs/mine`: the
+/// page itself, like the paged ticket list, with no envelope around it.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, ToSchema, TS)]
+#[ts(export_to = "work/")]
+pub struct MyWorkLogsPage {
+    /// Newest start first, then the higher id first.
+    pub data: Vec<MyWorkLogResponse>,
+    pub meta: MyWorkLogsMeta,
 }
 
 // ============================================================
@@ -2297,6 +2371,60 @@ mod tests {
         assert_eq!(json["deleted_by"], json!(null));
         let back: TrashedTicketResponse = serde_json::from_value(json).expect("parse");
         assert_eq!(back, row);
+    }
+
+    /// G-113: the page of "my time" as the wire carries it, and its schema
+    /// (the gateway documents the route with it).
+    #[test]
+    fn my_time_is_a_page_of_bookings_with_their_tickets_and_the_stretchs_total() {
+        use utoipa::PartialSchema;
+        let page = MyWorkLogsPage {
+            data: vec![MyWorkLogResponse {
+                log: WorkLogResponse {
+                    id: "w1".into(),
+                    ticket_id: "t1".into(),
+                    user_id: "u1".into(),
+                    minutes: 45,
+                    started_at: "2026-11-25T09:30:00+00:00".into(),
+                    note: None,
+                    created_at: "2026-11-25T10:15:00+00:00".into(),
+                },
+                ticket_key: "WEB-12".into(),
+                ticket_title: "Login".into(),
+                project_id: "p1".into(),
+            }],
+            meta: MyWorkLogsMeta {
+                next_cursor: None,
+                limit: MY_WORK_LOGS_DEFAULT_LIMIT,
+                total_minutes: 45,
+            },
+        };
+        let wire = serde_json::to_value(&page).expect("page");
+        assert_eq!(wire["data"][0]["log"]["minutes"], 45);
+        assert_eq!(wire["data"][0]["ticket_key"], "WEB-12");
+        assert_eq!(wire["meta"]["total_minutes"], 45);
+        assert!(wire["meta"]["next_cursor"].is_null());
+        let back: MyWorkLogsPage = serde_json::from_value(wire).expect("back");
+        assert_eq!(back, page);
+
+        let schema = serde_json::to_value(MyWorkLogsPage::schema()).expect("schema");
+        assert!(schema["properties"]["data"].is_object(), "{schema}");
+        assert!(schema["properties"]["meta"].is_object(), "{schema}");
+
+        // The stretch is required; the page parameters are not.
+        let query: MyWorkLogsQuery = serde_json::from_value(serde_json::json!({
+            "from": "2026-11-23T00:00:00Z",
+            "to": "2026-11-30T00:00:00Z",
+        }))
+        .expect("query");
+        assert_eq!((query.limit, query.cursor), (None, None));
+        assert!(
+            serde_json::from_value::<MyWorkLogsQuery>(serde_json::json!({
+                "from": "2026-11-23T00:00:00Z",
+            }))
+            .is_err()
+        );
+        const { assert!(MY_WORK_LOGS_DEFAULT_LIMIT <= MY_WORK_LOGS_MAX_LIMIT) };
     }
 
     #[test]

@@ -14,6 +14,8 @@ import type {
   UpdateMilestoneRequest,
   WorkLogListResponse,
   WorkLogResponse,
+  MyWorkLogsPage,
+  MyWorkLogsQuery,
   ProjectReportResponse,
   DeletedTicketResponse,
   PurgedTicketResponse,
@@ -613,6 +615,25 @@ export class WorkApiClient {
   }
   deleteWorkLog(id: string): Promise<void> {
     return this.http.delete(`/work/worklogs/${id}`).then(() => undefined);
+  }
+  /**
+   * The caller's own bookings in the workspace whose work began in
+   * `[from, to)` (G-113), newest start first. Pass the page before's
+   * `meta.next_cursor` as `cursor`; `meta.total_minutes` is the whole
+   * stretch's, whatever the page.
+   */
+  listMyWorkLogs(
+    workspaceId: string,
+    query: MyWorkLogsQuery,
+    init: RequestOptions = {},
+  ): Promise<MyWorkLogsPage> {
+    const params = new URLSearchParams({ from: query.from, to: query.to });
+    if (query.limit != null) params.set('limit', String(query.limit));
+    if (query.cursor) params.set('cursor', query.cursor);
+    return this.http.get<MyWorkLogsPage>(
+      `/work/workspaces/${encodeURIComponent(workspaceId)}/worklogs/mine?${params.toString()}`,
+      { signal: init.signal },
+    );
   }
 
   // ---------- Releases ----------
