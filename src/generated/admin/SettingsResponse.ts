@@ -43,4 +43,18 @@ attachment_orphan_hours: number,
  * Days an attachment stays in a ticket's trash; `0` = it stays until
  * someone removes it (also what a core before G-165 does).
  */
-attachment_trash_days: number, };
+attachment_trash_days: number, 
+/**
+ * Calendar months the lines of the feed and the histories are kept
+ * (G-186). A core before G-186 does not send the three periods and
+ * removes nothing by its age: absent then, never a default.
+ */
+retention_activity_months?: number, 
+/**
+ * Calendar months the lines of the audit log are kept (G-186).
+ */
+retention_audit_months?: number, 
+/**
+ * Days a stored digest is kept (G-186).
+ */
+retention_digest_days?: number, };

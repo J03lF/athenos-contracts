@@ -71,6 +71,25 @@ pub const ATTACHMENT_ORPHAN_HOURS_MAX: u32 = 168;
 /// trash until someone removes it (or its ticket goes).
 pub const ATTACHMENT_TRASH_DAYS_MAX: u32 = 365;
 
+/// How long the core keeps the lines of the feed and the histories
+/// (`athenos_activity_events`), in calendar months (G-186): the platform
+/// setting `retention_activity_months` when nobody set it, and the least
+/// and the most it takes. A period is never "off": what is kept without
+/// an end is not what the privacy text says.
+pub const RETENTION_ACTIVITY_MONTHS_DEFAULT: u32 = 36;
+pub const RETENTION_ACTIVITY_MONTHS_MIN: u32 = 12;
+pub const RETENTION_ACTIVITY_MONTHS_MAX: u32 = 120;
+/// How long the core keeps the lines of the audit log, in calendar months
+/// (G-186): the platform setting `retention_audit_months`.
+pub const RETENTION_AUDIT_MONTHS_DEFAULT: u32 = 12;
+pub const RETENTION_AUDIT_MONTHS_MIN: u32 = 6;
+pub const RETENTION_AUDIT_MONTHS_MAX: u32 = 120;
+/// How long the core keeps a digest, the stored summary of a person's day
+/// or week, in days (G-186): the platform setting `retention_digest_days`.
+pub const RETENTION_DIGEST_DAYS_DEFAULT: u32 = 90;
+pub const RETENTION_DIGEST_DAYS_MIN: u32 = 30;
+pub const RETENTION_DIGEST_DAYS_MAX: u32 = 365;
+
 /// An attachment's name, after sanitising.
 pub const ATTACHMENT_NAME_MAX_CHARS: usize = 200;
 

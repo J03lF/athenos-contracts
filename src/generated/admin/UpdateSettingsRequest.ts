@@ -51,4 +51,19 @@ attachment_orphan_hours?: number | null,
  * Days an attachment stays in a ticket's trash before the core
  * removes it for good, `0..=365`; `0` = it stays (G-165).
  */
-attachment_trash_days?: number | null, };
+attachment_trash_days?: number | null, 
+/**
+ * Calendar months the lines of the feed and the histories are kept,
+ * `12..=120` (G-186). A shorter period removes what is older for
+ * good, within hours.
+ */
+retention_activity_months?: number | null, 
+/**
+ * Calendar months the lines of the audit log are kept, `6..=120`
+ * (G-186).
+ */
+retention_audit_months?: number | null, 
+/**
+ * Days a stored digest is kept, `30..=365` (G-186).
+ */
+retention_digest_days?: number | null, };

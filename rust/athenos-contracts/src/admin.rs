@@ -223,6 +223,21 @@ pub struct UpdateSettingsRequest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[validate(range(max = 365))]
     pub attachment_trash_days: Option<u32>,
+    /// Calendar months the lines of the feed and the histories are kept,
+    /// `12..=120` (G-186). A shorter period removes what is older for
+    /// good, within hours.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[validate(range(min = 12, max = 120))]
+    pub retention_activity_months: Option<u32>,
+    /// Calendar months the lines of the audit log are kept, `6..=120`
+    /// (G-186).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[validate(range(min = 6, max = 120))]
+    pub retention_audit_months: Option<u32>,
+    /// Days a stored digest is kept, `30..=365` (G-186).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[validate(range(min = 30, max = 365))]
+    pub retention_digest_days: Option<u32>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, ToSchema, TS)]
@@ -265,6 +280,20 @@ pub struct SettingsResponse {
     /// someone removes it (also what a core before G-165 does).
     #[serde(default)]
     pub attachment_trash_days: u32,
+    /// Calendar months the lines of the feed and the histories are kept
+    /// (G-186). A core before G-186 does not send the three periods and
+    /// removes nothing by its age: absent then, never a default.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub retention_activity_months: Option<u32>,
+    /// Calendar months the lines of the audit log are kept (G-186).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub retention_audit_months: Option<u32>,
+    /// Days a stored digest is kept (G-186).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub retention_digest_days: Option<u32>,
 }
 
 fn default_attachment_orphan_hours() -> u32 {
@@ -433,6 +462,9 @@ mod tests {
             quota_tickets_per_day: 500,
             attachment_orphan_hours: 3,
             attachment_trash_days: 30,
+            retention_activity_months: None,
+            retention_audit_months: None,
+            retention_digest_days: None,
         })
         .unwrap();
         let object = older.as_object_mut().unwrap();
@@ -444,6 +476,75 @@ mod tests {
             ATTACHMENT_ORPHAN_HOURS_DEFAULT
         );
         assert_eq!(read.attachment_trash_days, 0);
+    }
+
+    /// The ranges the request validates are the limits' (the attribute
+    /// takes literals only), each default lies in its range, and a core
+    /// before G-186 reads as "no period", never as a default.
+    #[test]
+    fn the_retention_periods_keep_to_the_limits() {
+        use crate::limits::{
+            RETENTION_ACTIVITY_MONTHS_DEFAULT, RETENTION_ACTIVITY_MONTHS_MAX,
+            RETENTION_ACTIVITY_MONTHS_MIN, RETENTION_AUDIT_MONTHS_DEFAULT,
+            RETENTION_AUDIT_MONTHS_MAX, RETENTION_AUDIT_MONTHS_MIN, RETENTION_DIGEST_DAYS_DEFAULT,
+            RETENTION_DIGEST_DAYS_MAX, RETENTION_DIGEST_DAYS_MIN,
+        };
+        let with = |activity: u32, audit: u32, digest: u32| UpdateSettingsRequest {
+            retention_activity_months: Some(activity),
+            retention_audit_months: Some(audit),
+            retention_digest_days: Some(digest),
+            ..UpdateSettingsRequest::default()
+        };
+        let low = (
+            RETENTION_ACTIVITY_MONTHS_MIN,
+            RETENTION_AUDIT_MONTHS_MIN,
+            RETENTION_DIGEST_DAYS_MIN,
+        );
+        let high = (
+            RETENTION_ACTIVITY_MONTHS_MAX,
+            RETENTION_AUDIT_MONTHS_MAX,
+            RETENTION_DIGEST_DAYS_MAX,
+        );
+        let default = (
+            RETENTION_ACTIVITY_MONTHS_DEFAULT,
+            RETENTION_AUDIT_MONTHS_DEFAULT,
+            RETENTION_DIGEST_DAYS_DEFAULT,
+        );
+        assert_eq!(default, (36, 12, 90), "Joel's decision of 2026-11-29");
+        for (a, b, c) in [low, high, default] {
+            assert!(with(a, b, c).validate().is_ok(), "{a} {b} {c}");
+        }
+        assert!(with(low.0 - 1, low.1, low.2).validate().is_err());
+        assert!(with(low.0, low.1 - 1, low.2).validate().is_err());
+        assert!(with(low.0, low.1, low.2 - 1).validate().is_err());
+        assert!(with(high.0 + 1, high.1, high.2).validate().is_err());
+        assert!(with(high.0, high.1 + 1, high.2).validate().is_err());
+        assert!(with(high.0, high.1, high.2 + 1).validate().is_err());
+        // Nothing is "off": 0 is no period.
+        assert!(with(0, default.1, default.2).validate().is_err());
+
+        let older = json!({
+            "registration_mode": "open", "maintenance_mode": false,
+            "maintenance_message": null, "maintenance_until": null,
+            "maintenance_force_logout_at": null, "maintenance_dismiss_seconds": 30,
+            "maintenance_warn_minutes": 5, "allowed_email_domains": [],
+            "max_users": 0, "max_teams": 0, "updated_at": "2026-11-29T00:00:00Z",
+            "updated_by": null, "session_max_days": 7, "session_idle_days": 7,
+            "beta_banner_enabled": true, "legal_version": "1", "legal_hoster": null,
+            "legal_effective_date": null, "quota_workspaces_per_account": 5,
+            "quota_storage_mb_per_account": 1024, "quota_tickets_per_day": 500
+        });
+        let read: SettingsResponse = serde_json::from_value(older).unwrap();
+        assert_eq!(
+            (
+                read.retention_activity_months,
+                read.retention_audit_months,
+                read.retention_digest_days
+            ),
+            (None, None, None)
+        );
+        let again = serde_json::to_value(&read).unwrap();
+        assert!(again.get("retention_activity_months").is_none());
     }
 
     #[test]
