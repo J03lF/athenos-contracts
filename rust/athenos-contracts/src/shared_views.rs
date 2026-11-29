@@ -282,8 +282,11 @@ pub struct SharedViewResponse {
 #[ts(export_to = "shared_views/")]
 pub struct SharedViewListResponse {
     pub views: Vec<SharedViewResponse>,
-    /// Views the workspace holds now, those the caller does not read
-    /// included: what `limit` is compared with.
+    /// What `limit` is compared with. The views the caller reads; for a
+    /// caller who may add a view, the count of a full workspace once it is
+    /// full. So `total >= limit` says "full" to whoever could add one, and
+    /// nothing else is told of views the caller does not read (how many
+    /// other teams keep, when one comes or goes).
     pub total: usize,
     /// [`SHARED_VIEWS_PER_WORKSPACE`].
     pub limit: usize,
