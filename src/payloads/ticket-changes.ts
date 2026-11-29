@@ -10,6 +10,8 @@ export type { TicketChange } from '../generated/work/TicketChange';
 export type { TicketChangedEvent } from '../generated/work/TicketChangedEvent';
 export type { TicketChangesQuery } from '../generated/work/TicketChangesQuery';
 export type { TicketChangesResponse } from '../generated/work/TicketChangesResponse';
+export type { TicketThreadChange } from '../generated/work/TicketThreadChange';
+export type { TicketThreadChangedEvent } from '../generated/work/TicketThreadChangedEvent';
 export type { TicketStreamCloseReason } from '../generated/work/TicketStreamCloseReason';
 export type { TicketStreamClosed } from '../generated/work/TicketStreamClosed';
 
@@ -23,6 +25,12 @@ export const TICKET_STREAM_EVENTS = {
   resync: 'resync',
   /** A `TicketStreamClosed` right before the stream ends on its own. */
   closed: 'closed',
+  /**
+   * A `TicketThreadChangedEvent` (G-064): comments or activity of tickets
+   * changed. Ids and a version only; whoever shows the ticket reads its
+   * thread again.
+   */
+  threadChanged: 'thread_changed',
 } as const;
 
 /** The gateway path (below `/api/v1`) of a workspace's ticket stream. */

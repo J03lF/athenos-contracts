@@ -39,6 +39,18 @@
 //! ticket reads it again, and a stream that already passed the delete does
 //! not take the restore for a repeat. Removing a ticket from the trash for
 //! good sends no change: it was reported deleted when it went in.
+//!
+//! **A ticket's thread (G-064).** What happens below a ticket without
+//! changing the ticket itself (a comment written, edited or deleted, another
+//! line of its activity) raises no ticket version. The core names it in
+//! `thread` of the same answer, and the gateway sends it as
+//! [`TICKET_STREAM_THREAD_CHANGED`] with a [`TicketThreadChangedEvent`].
+//! The stream is the whole workspace's, and not everyone on it may read
+//! every ticket: a [`TicketThreadChange`] names the ticket, the comment and
+//! a version, **never a text, an author or what was done**. A client that
+//! shows that ticket reads its comments and activity again, as itself, by
+//! the ordinary routes, which judge its rights; any other client ignores
+//! it. A thread change may come twice too, and reading again is harmless.
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -60,6 +72,10 @@ pub const TICKET_STREAM_READY: &str = "ready";
 pub const TICKET_STREAM_CHANGED: &str = "ticket_changed";
 pub const TICKET_STREAM_RESYNC: &str = "resync";
 pub const TICKET_STREAM_CLOSED: &str = "closed";
+/// A [`TicketThreadChangedEvent`]: comments or activity of tickets changed
+/// (G-064). A gateway from before it never sends it, a client from before
+/// it never listens for it.
+pub const TICKET_STREAM_THREAD_CHANGED: &str = "thread_changed";
 
 /// `GET /work/workspaces/{id}/ticket-changes`.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq, TS)]
@@ -88,12 +104,35 @@ pub struct TicketChange {
     pub at: String,
 }
 
+/// Something happened below a ticket that left the ticket's own version
+/// alone (G-064): a comment was written, edited or deleted, or its activity
+/// got a line. Ids and a version only, never content (see the module
+/// documentation): whoever shows the ticket reads its thread again.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema, TS)]
+#[ts(export_to = "work/")]
+pub struct TicketThreadChange {
+    pub ticket_id: String,
+    /// The comment written, edited or deleted; `null` for a line of the
+    /// ticket's activity that belongs to no comment.
+    pub comment_id: Option<String>,
+    /// Rises with every change of this thread: the microseconds since the
+    /// epoch of the change. The same `(ticket_id, comment_id, version)` is
+    /// the same change, come twice.
+    pub version: i64,
+}
+
 /// `GET /work/workspaces/{id}/ticket-changes`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema, TS)]
 #[ts(export_to = "work/")]
 pub struct TicketChangesResponse {
     /// Oldest first.
     pub changes: Vec<TicketChange>,
+    /// What changed below tickets (G-064), oldest first; one entry per
+    /// ticket and comment, at its last change. Absent from a core before
+    /// it. At most [`TICKET_CHANGES_MAX`], counted on its own; `more` is
+    /// set when either list was cut.
+    #[serde(default)]
+    pub thread: Vec<TicketThreadChange>,
     /// Opaque; the `since` of the next ask.
     pub cursor: String,
     /// More changes than [`TICKET_CHANGES_MAX`] were waiting: ask again
@@ -107,6 +146,14 @@ pub struct TicketChangesResponse {
 pub struct TicketChangedEvent {
     pub workspace_id: String,
     pub changes: Vec<TicketChange>,
+}
+
+/// `thread_changed` of the gateway's stream (G-064).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema, TS)]
+#[ts(export_to = "work/")]
+pub struct TicketThreadChangedEvent {
+    pub workspace_id: String,
+    pub changes: Vec<TicketThreadChange>,
 }
 
 /// Why the gateway's ticket stream ends on its own.
@@ -141,5 +188,40 @@ mod tests {
             serde_json::to_value(closed).unwrap_or_default(),
             serde_json::json!({ "reason": "expired" })
         );
+    }
+
+    #[test]
+    fn a_thread_change_carries_ids_and_a_version_and_nothing_else() {
+        let change = TicketThreadChange {
+            ticket_id: "t".to_string(),
+            comment_id: Some("c".to_string()),
+            version: 7,
+        };
+        let json = serde_json::to_value(change).unwrap_or_default();
+        let mut keys: Vec<&str> = json
+            .as_object()
+            .map(|o| o.keys().map(String::as_str).collect())
+            .unwrap_or_default();
+        keys.sort_unstable();
+        assert_eq!(keys, ["comment_id", "ticket_id", "version"]);
+    }
+
+    #[test]
+    fn an_answer_of_a_core_before_the_thread_reads_as_no_thread_change() {
+        let answer: TicketChangesResponse = serde_json::from_str(
+            r#"{"changes":[],"cursor":"1","more":false}"#,
+        )
+        .unwrap_or_else(|_| TicketChangesResponse {
+            changes: Vec::new(),
+            thread: vec![TicketThreadChange {
+                ticket_id: String::new(),
+                comment_id: None,
+                version: 0,
+            }],
+            cursor: String::new(),
+            more: true,
+        });
+        assert!(answer.thread.is_empty());
+        assert_eq!(answer.cursor, "1");
     }
 }

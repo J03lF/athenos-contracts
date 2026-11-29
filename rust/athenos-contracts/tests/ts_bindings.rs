@@ -175,6 +175,7 @@ fn render(out: &Path) {
         ticket_changes::TicketChangesQuery,
         ticket_changes::TicketChangesResponse,
         ticket_changes::TicketChangedEvent,
+        ticket_changes::TicketThreadChangedEvent,
         ticket_changes::TicketStreamClosed,
         // work: projects and tickets
         work::ProjectResponse,
