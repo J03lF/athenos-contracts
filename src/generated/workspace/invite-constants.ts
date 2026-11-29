@@ -9,3 +9,6 @@ export const INVITE_DEFAULT_DAYS = 7;
 
 /** The longest an invitation may live, in days (J4). */
 export const INVITE_MAX_DAYS = 30;
+
+/** Addresses one request may invite by mail (G-197). */
+export const INVITE_MAIL_MAX_ADDRESSES = 20;

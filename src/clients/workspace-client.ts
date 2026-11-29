@@ -2,6 +2,11 @@ import type { AthenosHttpClient } from '../http';
 import type {
   CreateInviteRequest,
   InvitationResponse,
+  InviteMailStatusResponse,
+  ResendInviteMailRequest,
+  ResendInviteMailResponse,
+  SendInviteMailsRequest,
+  SendInviteMailsResponse,
   RenameWorkspaceRequest,
   UpdateWorkspaceRequest,
   UpdateMemberRoleRequest,
@@ -109,6 +114,47 @@ export class WorkspaceApiClient {
       .post<ApiEnvelope<InvitationResponse>>(
         `/workspaces/${workspaceId}/invites/${inviteId}/rotate`,
         {},
+      )
+      .then(unwrap);
+  }
+
+  /**
+   * Whether invitation mails go out, and how many the workspace and the
+   * caller may still send today (G-028). Owners and admins only.
+   */
+  inviteMailStatus(workspaceId: string): Promise<InviteMailStatusResponse> {
+    return this.http
+      .get<ApiEnvelope<InviteMailStatusResponse>>(`/workspaces/${workspaceId}/invites/mail`)
+      .then(unwrap);
+  }
+
+  /**
+   * Invite people by mail, one invitation and one mail per address (G-028,
+   * G-197). Owners and admins only. The answer says per address what
+   * became of it; an invitation whose mail did not go carries its link.
+   */
+  sendInviteMails(
+    workspaceId: string,
+    body: SendInviteMailsRequest,
+  ): Promise<SendInviteMailsResponse> {
+    return this.http
+      .post<ApiEnvelope<SendInviteMailsResponse>>(`/workspaces/${workspaceId}/invites/mail`, body)
+      .then(unwrap);
+  }
+
+  /**
+   * Send an open invitation's mail again. It gets a new link first: the
+   * link of the earlier mail stops working.
+   */
+  resendInviteMail(
+    workspaceId: string,
+    inviteId: string,
+    body: ResendInviteMailRequest = {},
+  ): Promise<ResendInviteMailResponse> {
+    return this.http
+      .post<ApiEnvelope<ResendInviteMailResponse>>(
+        `/workspaces/${workspaceId}/invites/${inviteId}/mail`,
+        body,
       )
       .then(unwrap);
   }

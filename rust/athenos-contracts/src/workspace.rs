@@ -425,6 +425,178 @@ pub struct InvitationResponse {
     /// RFC 3339, or `null` when it does not expire on its own.
     pub expires_at: Option<String>,
     pub created_at: String,
+    /// How the latest mail of the invitation fared (G-028); absent for an
+    /// invitation nobody asked a mail for.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub mail_status: Option<InviteMailStatus>,
+    /// RFC 3339: when the latest mail was handed to the mail service;
+    /// absent without one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub mail_sent_at: Option<String>,
+}
+
+/// How the latest mail of an invitation fared (G-028). `sent` says the mail
+/// service took it, not that it arrived.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, ToSchema, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export_to = "workspace/")]
+pub enum InviteMailStatus {
+    Sent,
+    Failed,
+}
+
+impl InviteMailStatus {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Sent => "sent",
+            Self::Failed => "failed",
+        }
+    }
+
+    /// The stored value read back; `None` for anything else.
+    pub fn parse(raw: &str) -> Option<Self> {
+        match raw {
+            "sent" => Some(Self::Sent),
+            "failed" => Some(Self::Failed),
+            _ => None,
+        }
+    }
+}
+
+/// Addresses one request may invite by mail (G-197).
+pub const INVITE_MAIL_MAX_ADDRESSES: usize = 20;
+/// Invitation mails a workspace may send per day (UTC). A hard limit, not
+/// a setting (G-028).
+pub const INVITE_MAILS_PER_WORKSPACE_PER_DAY: u32 = 20;
+/// Invitation mails one person may send per day (UTC), over every
+/// workspace. A hard limit.
+pub const INVITE_MAILS_PER_INVITER_PER_DAY: u32 = 20;
+/// Invitation mails the whole platform sends per day (UTC). A hard limit.
+pub const INVITE_MAILS_PER_PLATFORM_PER_DAY: u32 = 200;
+/// Seconds one address waits between two invitation mails, whoever sends
+/// them.
+pub const INVITE_MAIL_ADDRESS_WAIT_SECONDS: u32 = 900;
+
+/// `POST /workspaces/:id/invites/mail`: invite people by mail, owners and
+/// admins only (G-028, G-197). Every address gets its own invitation and
+/// one mail with its link; nothing but the role is chosen, the mail has no
+/// free text.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq, ToSchema, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export_to = "workspace/")]
+pub struct SendInviteMailsRequest {
+    /// 1 to [`INVITE_MAIL_MAX_ADDRESSES`] addresses; the same address
+    /// twice counts once.
+    pub emails: Vec<String>,
+    /// As in [`CreateInviteRequest`]; `member` when neither is sent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub role: Option<WorkspaceMemberRole>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub role_id: Option<String>,
+    /// The mails' language; English without one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub language: Option<crate::mail::MailLanguage>,
+}
+
+/// `POST /workspaces/:id/invites/:invite_id/mail`: send an open
+/// invitation's mail again. The invitation gets a new link first, so the
+/// link of the earlier mail stops working.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq, ToSchema, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export_to = "workspace/")]
+pub struct ResendInviteMailRequest {
+    /// The mail's language; English without one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub language: Option<crate::mail::MailLanguage>,
+}
+
+/// What became of one address of a mail invitation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, ToSchema, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export_to = "workspace/")]
+pub enum InviteMailOutcome {
+    /// The mail service took the mail.
+    Sent,
+    /// Mail is off on this installation: the invitation is there, its link
+    /// is in the answer to pass on by hand.
+    MailOff,
+    /// The workspace's mails of the day are used up.
+    LimitWorkspace,
+    /// The caller's mails of the day are used up.
+    LimitInviter,
+    /// The platform's mails of the day are used up.
+    LimitPlatform,
+    /// The address got an invitation mail a moment ago.
+    AddressWait,
+    /// The mail service did not take the mail.
+    Failed,
+    /// Not an address; nothing was made.
+    Invalid,
+    /// The address belongs to a member already; nothing was made.
+    AlreadyMember,
+}
+
+/// One address of [`SendInviteMailsResponse`].
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, ToSchema, TS)]
+#[ts(export_to = "workspace/")]
+pub struct InviteMailResult {
+    /// The address as it was read (trimmed, lower case).
+    pub email: String,
+    pub outcome: InviteMailOutcome,
+    /// The invitation made for the address; `null` for `invalid` and
+    /// `already_member`. It carries its `token` unless the mail went out:
+    /// then the link travels by mail only.
+    pub invitation: Option<InvitationResponse>,
+}
+
+/// What the caller may still send, and whether mail goes out at all.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema, TS)]
+#[ts(export_to = "workspace/")]
+pub struct InviteMailStatusResponse {
+    /// Mail goes out from this installation. `false`: invitations are
+    /// made, their links are passed on by hand.
+    pub available: bool,
+    /// Mails the workspace may still send today.
+    pub workspace_left: u32,
+    /// Mails the caller may still send today.
+    pub inviter_left: u32,
+    /// [`INVITE_MAILS_PER_WORKSPACE_PER_DAY`].
+    pub per_workspace_per_day: u32,
+    /// [`INVITE_MAILS_PER_INVITER_PER_DAY`].
+    pub per_inviter_per_day: u32,
+    /// [`INVITE_MAIL_ADDRESS_WAIT_SECONDS`].
+    pub address_wait_seconds: u32,
+    /// [`INVITE_MAIL_MAX_ADDRESSES`].
+    pub max_addresses: u32,
+}
+
+/// The answer of `POST /workspaces/:id/invites/mail`: every address in the
+/// order it was sent, with what became of it.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, ToSchema, TS)]
+#[ts(export_to = "workspace/")]
+pub struct SendInviteMailsResponse {
+    pub results: Vec<InviteMailResult>,
+    /// The limits after this request.
+    pub mail: InviteMailStatusResponse,
+}
+
+/// The answer of `POST /workspaces/:id/invites/:invite_id/mail`.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, ToSchema, TS)]
+#[ts(export_to = "workspace/")]
+pub struct ResendInviteMailResponse {
+    /// Never `invalid` or `already_member`.
+    pub outcome: InviteMailOutcome,
+    /// The invitation as it is now. With a new link when the mail was
+    /// tried: its `token` is there when the mail service did not take the
+    /// mail (`failed`), so the link can be passed on by hand.
+    pub invitation: InvitationResponse,
+    pub mail: InviteMailStatusResponse,
 }
 
 /// `POST /workspaces/:id/invites`: owners and admins.
@@ -550,6 +722,58 @@ mod tests {
             json!({ "role_id": "8b0c9d4e-0000-4000-8000-000000000000" })
         )
         .is_ok());
+    }
+
+    #[test]
+    fn a_mail_invitation_names_its_addresses_and_nothing_free() {
+        let req: SendInviteMailsRequest = serde_json::from_value(json!({
+            "emails": ["a@example.com", "b@example.com"],
+            "role": "member",
+            "language": "de"
+        }))
+        .expect("addresses");
+        assert_eq!(req.emails.len(), 2);
+        assert_eq!(req.language, Some(crate::mail::MailLanguage::De));
+        // No text of the inviter's travels in the mail.
+        assert!(serde_json::from_value::<SendInviteMailsRequest>(
+            json!({ "emails": ["a@example.com"], "message": "hi" })
+        )
+        .is_err());
+        assert!(serde_json::from_value::<SendInviteMailsRequest>(json!({})).is_err());
+        assert!(serde_json::from_value::<ResendInviteMailRequest>(
+            json!({ "to": "x@example.com" })
+        )
+        .is_err());
+        assert_eq!(
+            serde_json::to_value(InviteMailOutcome::AddressWait).expect("outcome"),
+            json!("address_wait")
+        );
+    }
+
+    #[test]
+    fn an_invitation_without_a_mail_reads_and_writes_as_before() {
+        let row = json!({
+            "id": "i",
+            "workspace_id": "w",
+            "token": null,
+            "email": "ada@example.com",
+            "role": "member",
+            "role_id": null,
+            "role_name": null,
+            "invited_by": "u",
+            "status": "active",
+            "max_uses": 1,
+            "use_count": 0,
+            "expires_at": null,
+            "created_at": "2026-11-29T00:00:00Z"
+        });
+        let invite: InvitationResponse = serde_json::from_value(row.clone()).expect("old row");
+        assert_eq!(invite.mail_status, None);
+        assert_eq!(serde_json::to_value(&invite).expect("serialise"), row);
+        for status in [InviteMailStatus::Sent, InviteMailStatus::Failed] {
+            assert_eq!(InviteMailStatus::parse(status.as_str()), Some(status));
+        }
+        assert_eq!(InviteMailStatus::parse("queued"), None);
     }
 
     #[test]

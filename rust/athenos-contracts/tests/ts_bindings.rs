@@ -319,6 +319,14 @@ fn render(out: &Path) {
         workspace::InvitationStatus,
         workspace::InvitationResponse,
         workspace::CreateInviteRequest,
+        workspace::InviteMailStatus,
+        workspace::SendInviteMailsRequest,
+        workspace::ResendInviteMailRequest,
+        workspace::InviteMailOutcome,
+        workspace::InviteMailResult,
+        workspace::InviteMailStatusResponse,
+        workspace::SendInviteMailsResponse,
+        workspace::ResendInviteMailResponse,
         workspace::UpdateMemberRoleRequest,
         // field definitions
         field_definitions::AppliesTo,
@@ -794,10 +802,13 @@ fn render(out: &Path) {
          /** Days an invitation lives when the request names no expiry (J4). */\n\
          export const INVITE_DEFAULT_DAYS = {};\n\n\
          /** The longest an invitation may live, in days (J4). */\n\
-         export const INVITE_MAX_DAYS = {};\n",
+         export const INVITE_MAX_DAYS = {};\n\n\
+         /** Addresses one request may invite by mail (G-197). */\n\
+         export const INVITE_MAIL_MAX_ADDRESSES = {};\n",
         serde_json::to_string(&policy::LINK_INVITE_MAX_ROLE).expect("role"),
         workspace::INVITE_DEFAULT_DAYS,
         workspace::INVITE_MAX_DAYS,
+        workspace::INVITE_MAIL_MAX_ADDRESSES,
     );
     fs::write(out.join("workspace/invite-constants.ts"), constants).expect("write constants");
     // The event limits the web checks before it sends (UX9), as values.
