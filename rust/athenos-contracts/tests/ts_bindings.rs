@@ -25,11 +25,11 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use athenos_contracts::{
-    account, activity, admin, athenos_ai, attachments, auth, boot, calendar, common, dashboard,
-    data_transfer, docs, edit, field_assignments, field_definitions, integrations, legal, limits,
-    listing, mail, notifications, overrides, policy, project_stats, queues, release_notes, roadmap,
-    roles, search, shared_views, status_rules, teams, ticket_changes, ticket_check, ticket_types,
-    timer, user, work, workflow, workspace,
+    account, activity, admin, athenos_ai, attachments, auth, boot, calendar, code_links, common,
+    dashboard, data_transfer, docs, edit, field_assignments, field_definitions, integrations,
+    legal, limits, listing, mail, notifications, overrides, policy, project_stats, queues,
+    release_notes, roadmap, roles, search, shared_views, status_rules, teams, ticket_changes,
+    ticket_check, ticket_types, timer, user, work, workflow, workspace,
 };
 use ts_rs::{Config, TS};
 
@@ -401,6 +401,25 @@ fn render(out: &Path) {
         shared_views::SharedViewListResponse,
         shared_views::CreateSharedViewRequest,
         shared_views::UpdateSharedViewRequest,
+        // code connections and a ticket's development links (G-021)
+        code_links::CodeProvider,
+        code_links::CodeHookEvent,
+        code_links::CodeHookOutcome,
+        code_links::CodeHookRefusal,
+        code_links::CodeLinkKind,
+        code_links::CodeLinkState,
+        code_links::CodeConnectionResponse,
+        code_links::WorkspaceCodeConnectionsResponse,
+        code_links::CreateCodeConnectionRequest,
+        code_links::CodeConnectionCreatedResponse,
+        code_links::UpdateCodeConnectionRequest,
+        code_links::CodeConnectionSecretResponse,
+        code_links::DeleteCodeConnectionResponse,
+        code_links::CodeDeliveryResponse,
+        code_links::CodeDeliveriesResponse,
+        code_links::CodeLinkResponse,
+        code_links::TicketCodeLinksResponse,
+        code_links::CodeHookReceipt,
         // policy (3.8a)
         policy::Action,
         policy::ActionKind,

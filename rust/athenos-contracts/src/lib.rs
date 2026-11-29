@@ -10,6 +10,7 @@ pub mod attachments;
 pub mod auth;
 pub mod boot;
 pub mod calendar;
+pub mod code_links;
 pub mod common;
 pub mod dashboard;
 pub mod data_transfer;
