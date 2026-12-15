@@ -17,6 +17,7 @@ import type {
   MyWorkLogsPage,
   MyWorkLogsQuery,
   ProjectReportResponse,
+  FlowMetricsResponse,
   DeletedTicketResponse,
   PurgedTicketResponse,
   RestoredTicketResponse,
@@ -665,6 +666,24 @@ export class WorkApiClient {
     const query = sprintId ? `?sprint_id=${encodeURIComponent(sprintId)}` : '';
     return this.http
       .get<ApiEnvelope<ProjectReportResponse>>(`/work/projects/${projectId}/reports${query}`)
+      .then(unwrap);
+  }
+  /**
+   * A project's flow over the last `days` days (30, 90 or 180; the server
+   * takes 30 when it is left out): cycle and lead time, throughput per
+   * week and the work per status category each day (G-122).
+   */
+  projectFlowMetrics(
+    projectId: string,
+    days?: number,
+    init: RequestOptions = {},
+  ): Promise<FlowMetricsResponse> {
+    const query = days != null ? `?days=${encodeURIComponent(String(days))}` : '';
+    return this.http
+      .get<ApiEnvelope<FlowMetricsResponse>>(
+        `/work/projects/${encodeURIComponent(projectId)}/reports/flow-metrics${query}`,
+        { signal: init.signal },
+      )
       .then(unwrap);
   }
   sprintBurnDown(id: string): Promise<SprintBurnDownResponse> {

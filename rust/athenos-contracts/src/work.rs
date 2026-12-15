@@ -2093,6 +2093,93 @@ pub struct ProjectReportResponse {
     pub statuses: Vec<StatusShareResponse>,
 }
 
+// ============================================================
+// Flow metrics (G-122)
+// ============================================================
+
+/// The periods the flow metrics are read for, in days, ending today; the
+/// first is the default. Any other is a 400.
+pub const FLOW_METRICS_PERIODS: [u16; 3] = [30, 90, 180];
+
+/// `GET /work/projects/:id/reports/flow-metrics`.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export_to = "work/", optional_fields)]
+pub struct FlowMetricsQuery {
+    /// The period in days, ending today: one of [`FLOW_METRICS_PERIODS`]
+    /// (30, 90 or 180); absent is the first.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub days: Option<u16>,
+}
+
+/// How long the tickets finished in the period took: the median and the
+/// 85th percentile, each the smallest of their durations that at least
+/// half (85 in 100) of them did not exceed.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, ToSchema, TS)]
+#[ts(export_to = "work/")]
+pub struct DurationStatsResponse {
+    /// The finished tickets the figures are taken over.
+    pub count: usize,
+    /// Seconds; `null` without a ticket to measure.
+    pub median_secs: Option<i64>,
+    /// Seconds; `null` without a ticket to measure.
+    pub p85_secs: Option<i64>,
+}
+
+/// One calendar week (Monday to Sunday, UTC) of the period: the tickets
+/// finished in it.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, ToSchema, TS)]
+#[ts(export_to = "work/")]
+pub struct ThroughputWeekResponse {
+    /// `YYYY-MM-DD`: its first day in the period (the Monday, or the
+    /// period's first day for the first week).
+    pub from: String,
+    /// `YYYY-MM-DD`: its last day in the period (the Sunday, or today for
+    /// the running week).
+    pub to: String,
+    pub count: usize,
+}
+
+/// The project's tickets by status category at the end of one day (UTC):
+/// those created by then, in the category their status had.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, ToSchema, TS)]
+#[ts(export_to = "work/")]
+pub struct CumulativeFlowDayResponse {
+    /// `YYYY-MM-DD`
+    pub date: String,
+    pub open: usize,
+    pub in_progress: usize,
+    pub blocked: usize,
+    pub done: usize,
+}
+
+/// A project's flow over a period, computed from its tickets and their
+/// status changes: how long finished work took from its first start
+/// (cycle time) and from its creation (lead time), how much finished per
+/// week, and how the work stood per status category each day.
+///
+/// A ticket counts as finished when it is in a `done` status now and got
+/// there in the period; its start is its first entry into an
+/// `in_progress` status, and a ticket that never was in one has a lead
+/// time but no cycle time.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, ToSchema, TS)]
+#[ts(export_to = "work/")]
+pub struct FlowMetricsResponse {
+    /// The period's length in days.
+    pub days: u16,
+    /// `YYYY-MM-DD`: the period's first day (UTC).
+    pub from: String,
+    /// `YYYY-MM-DD`: its last day, today (UTC).
+    pub to: String,
+    /// From the first entry into an `in_progress` status to done.
+    pub cycle_time: DurationStatsResponse,
+    /// From the creation to done.
+    pub lead_time: DurationStatsResponse,
+    /// Every week the period touches, oldest first.
+    pub throughput: Vec<ThroughputWeekResponse>,
+    /// Every day of the period, oldest first.
+    pub cumulative_flow: Vec<CumulativeFlowDayResponse>,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2125,6 +2212,56 @@ mod tests {
         let query: TicketCommentsQuery = serde_json::from_value(json!({})).unwrap();
         assert_eq!(query, TicketCommentsQuery::default());
         assert_eq!(serde_json::to_value(&query).unwrap(), json!({}));
+    }
+
+    #[test]
+    fn the_flow_metrics_name_their_period_and_measure_in_seconds() {
+        // The default period first, and none past the 180 days a read spans.
+        assert_eq!(FLOW_METRICS_PERIODS[0], 30);
+        assert!(FLOW_METRICS_PERIODS.iter().all(|d| (1..=180).contains(d)));
+        let query: FlowMetricsQuery = serde_json::from_value(json!({})).unwrap();
+        assert_eq!(query.days, None);
+        assert_eq!(serde_json::to_value(&query).unwrap(), json!({}));
+        let metrics = FlowMetricsResponse {
+            days: 30,
+            from: "2026-11-16".into(),
+            to: "2026-12-15".into(),
+            cycle_time: DurationStatsResponse {
+                count: 0,
+                median_secs: None,
+                p85_secs: None,
+            },
+            lead_time: DurationStatsResponse {
+                count: 2,
+                median_secs: Some(3600),
+                p85_secs: Some(7200),
+            },
+            throughput: vec![ThroughputWeekResponse {
+                from: "2026-11-16".into(),
+                to: "2026-11-22".into(),
+                count: 2,
+            }],
+            cumulative_flow: vec![CumulativeFlowDayResponse {
+                date: "2026-11-16".into(),
+                open: 1,
+                in_progress: 2,
+                blocked: 0,
+                done: 3,
+            }],
+        };
+        let wire = serde_json::to_value(&metrics).unwrap();
+        // No ticket measured: the figures are null, never 0 seconds.
+        assert_eq!(
+            wire["cycle_time"],
+            json!({ "count": 0, "median_secs": null, "p85_secs": null })
+        );
+        assert_eq!(wire["lead_time"]["p85_secs"], json!(7200));
+        assert_eq!(
+            wire["cumulative_flow"][0],
+            json!({ "date": "2026-11-16", "open": 1, "in_progress": 2, "blocked": 0, "done": 3 })
+        );
+        let back: FlowMetricsResponse = serde_json::from_value(wire).unwrap();
+        assert_eq!(back, metrics);
     }
 
     #[test]

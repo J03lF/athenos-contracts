@@ -158,6 +158,7 @@ fn render(out: &Path) {
         work::PerUserListQuery,
         work::WorkScopeQuery,
         work::ProjectReportQuery,
+        work::FlowMetricsQuery,
         // paged ticket lists (3.9)
         listing::Page<work::TicketResponse>,
         listing::Page<listing::TicketSummary>,
@@ -263,6 +264,10 @@ fn render(out: &Path) {
         work::StatusShareResponse,
         work::ReportSprintResponse,
         work::ProjectReportResponse,
+        work::DurationStatsResponse,
+        work::ThroughputWeekResponse,
+        work::CumulativeFlowDayResponse,
+        work::FlowMetricsResponse,
         // edits: conflict handling (step 3.7)
         edit::SetOps<String>,
         edit::TextHash,
