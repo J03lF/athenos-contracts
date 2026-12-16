@@ -332,6 +332,11 @@ pub struct TicketSummary {
     #[serde(default)]
     #[ts(optional, as = "Option<u32>")]
     pub attachment_count: u32,
+    /// How many tickets it is still `blocked_by` (G-052); see
+    /// `TicketResponse.open_blocker_count`.
+    #[serde(default)]
+    #[ts(optional, as = "Option<u32>")]
+    pub open_blocker_count: u32,
     pub version: i64,
     pub created_at: String,
     pub updated_at: String,

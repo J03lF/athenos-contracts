@@ -647,6 +647,13 @@ pub struct TicketResponse {
     #[serde(default)]
     #[ts(optional, as = "Option<u32>")]
     pub attachment_count: u32,
+    /// How many tickets it is still `blocked_by` (G-052): linked so, not in
+    /// the trash and not in a `done` category. Computed by the server in
+    /// every read; a hint for a mark and a question before a move, never a
+    /// lock. Absent from an older core (read as `0`).
+    #[serde(default)]
+    #[ts(optional, as = "Option<u32>")]
+    pub open_blocker_count: u32,
     /// Rises with every write to the ticket (also a background job's).
     /// Orders answers: a client drops one older than what it holds. It
     /// decides no conflict; `expected` does.
@@ -2681,7 +2688,7 @@ mod tests {
             "due_date": null, "start_date": null, "sla_breached": false,
             "custom_values": {}, "board_rank": null, "handoff_from": null,
             "status_entered_by": null, "effective_due": null, "attachment_count": 0,
-            "version": 3, "created_at": "2026-11-23T10:00:00Z",
+            "open_blocker_count": 0, "version": 3, "created_at": "2026-11-23T10:00:00Z",
             "updated_at": "2026-11-23T10:05:00Z"
         })
     }
@@ -2696,5 +2703,23 @@ mod tests {
         assert_eq!(ids, ["a", "b"]);
         assert_eq!(answer.tickets[1].sprint_id.as_deref(), Some("other"));
         assert_eq!(serde_json::to_value(&answer).expect("serialise"), wire);
+    }
+
+    /// G-052: the open blockers ride on every ticket; an older core leaves
+    /// them out, which reads as none.
+    #[test]
+    fn open_blockers_are_a_count_an_older_core_leaves_out() {
+        let mut wire = ticket("a", None);
+        wire["open_blocker_count"] = json!(2);
+        let read: TicketResponse = serde_json::from_value(wire.clone()).expect("ticket");
+        assert_eq!(read.open_blocker_count, 2);
+        assert_eq!(serde_json::to_value(&read).expect("serialise"), wire);
+        let mut older = ticket("b", None);
+        older
+            .as_object_mut()
+            .expect("object")
+            .remove("open_blocker_count");
+        let read: TicketResponse = serde_json::from_value(older).expect("older ticket");
+        assert_eq!(read.open_blocker_count, 0);
     }
 }

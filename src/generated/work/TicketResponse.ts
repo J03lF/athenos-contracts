@@ -88,6 +88,13 @@ effective_due?: EffectiveDue | null,
  */
 attachment_count?: number, 
 /**
+ * How many tickets it is still `blocked_by` (G-052): linked so, not in
+ * the trash and not in a `done` category. Computed by the server in
+ * every read; a hint for a mark and a question before a move, never a
+ * lock. Absent from an older core (read as `0`).
+ */
+open_blocker_count?: number, 
+/**
  * Rises with every write to the ticket (also a background job's).
  * Orders answers: a client drops one older than what it holds. It
  * decides no conflict; `expected` does.

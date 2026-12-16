@@ -22,4 +22,9 @@ custom_values?: Record<string, unknown>,
 /**
  * Its attachments and its comments', not counting the trash (W4-B).
  */
-attachment_count?: number, version: number, created_at: string, updated_at: string, };
+attachment_count?: number, 
+/**
+ * How many tickets it is still `blocked_by` (G-052); see
+ * `TicketResponse.open_blocker_count`.
+ */
+open_blocker_count?: number, version: number, created_at: string, updated_at: string, };
