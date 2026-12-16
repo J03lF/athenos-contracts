@@ -62,4 +62,16 @@ custom_values: Record<string, unknown>,
  * Rises with every write to the project. Orders answers (a client
  * drops one older than what it holds); it decides no conflict.
  */
-version: number, created_at: string, updated_at: string, };
+version: number, created_at: string, updated_at: string, 
+/**
+ * The project's picture (PROJ-PIC) as an API path relative to the
+ * gateway's API root, with its version:
+ * `/work/projects/{id}/picture?v={sha256 hex}` (see
+ * [`project_picture_url`]); `null` without one, and from a core older
+ * than the picture. Not a public URL: fetch it with the session's
+ * token. A picture follows the profile picture's rules
+ * ([`crate::user::AVATAR_CONTENT_TYPES`],
+ * [`crate::limits::AVATAR_MAX_BYTES`], the `AVATAR_REASON_*` of a
+ * refusal).
+ */
+picture_url: string | null, };

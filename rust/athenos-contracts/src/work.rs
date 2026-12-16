@@ -409,6 +409,29 @@ pub struct ProjectResponse {
     pub version: i64,
     pub created_at: String,
     pub updated_at: String,
+    /// The project's picture (PROJ-PIC) as an API path relative to the
+    /// gateway's API root, with its version:
+    /// `/work/projects/{id}/picture?v={sha256 hex}` (see
+    /// [`project_picture_url`]); `null` without one, and from a core older
+    /// than the picture. Not a public URL: fetch it with the session's
+    /// token. A picture follows the profile picture's rules
+    /// ([`crate::user::AVATAR_CONTENT_TYPES`],
+    /// [`crate::limits::AVATAR_MAX_BYTES`], the `AVATAR_REASON_*` of a
+    /// refusal).
+    #[serde(default)]
+    pub picture_url: Option<String>,
+}
+
+/// `picture_url` of `project_id`'s picture with `sha256` (lower-case hex,
+/// the whole hash: it is the picture's cache key); the core's SQL writes
+/// the same text (`'/work/projects/' || id || '/picture?v=' || sha256`).
+/// The gateway's `PUT /work/projects/{id}/picture` (the raw picture) hands
+/// it to the core as [`crate::user::UploadAvatarRequest`], and its
+/// `GET /work/projects/{id}/picture` reads the core's
+/// [`crate::user::AvatarFileResponse`]: the same wire as a profile
+/// picture's.
+pub fn project_picture_url(project_id: &str, sha256: &str) -> String {
+    format!("/work/projects/{project_id}/picture?v={sha256}")
 }
 
 /// `POST /work/projects`.
@@ -2184,6 +2207,43 @@ pub struct FlowMetricsResponse {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn project_picture_url_has_the_form_the_core_writes() {
+        let sha = "ab".repeat(32);
+        assert_eq!(
+            project_picture_url("p", &sha),
+            format!("/work/projects/p/picture?v={sha}")
+        );
+    }
+
+    /// A project from a core older than the picture has no `picture_url`:
+    /// it reads as none. One without a picture says so as `null`.
+    #[test]
+    fn a_project_without_a_picture_reads_and_says_none() {
+        let older = json!({
+            "id": "p", "workspace_id": "w", "key": "WEB", "name": "Web",
+            "description": null, "color": null, "health": "on_track",
+            "health_mode": "auto", "health_set_by": null, "health_set_at": null,
+            "progress": 0.0, "lead_id": null, "default_team_id": null,
+            "created_by": null, "status": "active", "custom_values": {},
+            "version": 3, "created_at": "2026-12-16T00:00:00Z",
+            "updated_at": "2026-12-16T00:00:00Z"
+        });
+        let project: ProjectResponse = serde_json::from_value(older).unwrap();
+        assert_eq!(project.picture_url, None);
+        assert_eq!(
+            serde_json::to_value(&project).unwrap()["picture_url"],
+            json!(null)
+        );
+        let with = ProjectResponse {
+            picture_url: Some(project_picture_url("p", &"cd".repeat(32))),
+            ..project
+        };
+        let back: ProjectResponse =
+            serde_json::from_value(serde_json::to_value(&with).unwrap()).unwrap();
+        assert_eq!(back, with);
+    }
 
     #[test]
     fn a_comment_page_keeps_the_data_array_and_names_the_way_to_older_ones() {
