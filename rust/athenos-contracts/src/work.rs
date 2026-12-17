@@ -1273,6 +1273,110 @@ pub struct PurgedTicketResponse {
     pub subtasks: i64,
 }
 
+// ============================================================
+// Project trash (G-047)
+// ============================================================
+//
+// Deleting a project moves it, with its live tickets, to its workspace's
+// trash, for the ticket trash's retention ([`TICKET_TRASH_RETENTION_DAYS`],
+// no period of its own). Nothing reads it there but the trash: the project
+// lists, the side bar, pickers, counts, the calendar, the roadmap,
+// favourites and every per-project route leave it out (a route refuses it
+// like an id nobody has, `404`), and its tickets are in the trash with it
+// (the change feed reports them `deleted`, `crate::ticket_changes`). They
+// are no rows of the ticket trash: the project's row stands for them, and
+// a ticket of a trashed project is neither listed there nor restored on
+// its own. A project keeps its key in the trash, so a new project cannot
+// take it and a restore never collides.
+//
+// - `DELETE /work/projects/:id` (`project.delete`: the workspace's owners
+//   and admins, an archived project too) answers a
+//   [`DeletedProjectResponse`].
+// - `GET /work/workspaces/:workspace_id/project-trash` (`ticket.restore`)
+//   answers `{ "data": [TrashedProjectResponse] }`, newest deletion first,
+//   at most [`PROJECT_TRASH_LIST_MAX`] rows.
+// - `POST /work/projects/:id/restore` (`ticket.restore`) brings the project
+//   back with the tickets that went with it ([`RestoredProjectResponse`]);
+//   tickets deleted on their own before stay in the ticket trash.
+// - `POST /work/projects/:id/purge` (`ticket.purge`) removes it for good
+//   with everything that hangs off it: its tickets (also those in the
+//   ticket trash), sprints, releases, picture, queues, rules and views
+//   ([`PurgedProjectResponse`]). After the retention the core does so by
+//   itself.
+//
+// A restore or purge of a project that is not in the trash is a `409` with
+// `details.reason` [`TICKET_NOT_IN_TRASH_REASON`].
+
+/// The most rows `GET /work/workspaces/:workspace_id/project-trash`
+/// answers: the newest deletions. Projects are few, and the retention
+/// empties the trash.
+pub const PROJECT_TRASH_LIST_MAX: usize = 200;
+
+/// The answer of `DELETE /work/projects/:id`: the project is in the
+/// workspace's trash now, with its tickets.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, ToSchema, TS)]
+#[ts(export_to = "work/")]
+pub struct DeletedProjectResponse {
+    pub id: String,
+    /// The live tickets that went into the trash with it.
+    pub tickets: i64,
+    pub deleted_at: DateTime<Utc>,
+    /// When the core removes it for good: `deleted_at` plus
+    /// [`TICKET_TRASH_RETENTION_DAYS`].
+    pub purge_after: DateTime<Utc>,
+}
+
+/// A project in its workspace's trash: a row of
+/// `GET /work/workspaces/:workspace_id/project-trash`.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, ToSchema, TS)]
+#[ts(export_to = "work/")]
+pub struct TrashedProjectResponse {
+    pub id: String,
+    /// `WEB`: the project keeps its key in the trash.
+    pub key: String,
+    pub name: String,
+    /// Hex colour `#RRGGBB`, as on the project; `null`: derived from the key.
+    pub color: Option<String>,
+    /// It was archived when it went into the trash, and comes back so.
+    pub archived: bool,
+    pub deleted_at: DateTime<Utc>,
+    /// Who deleted it; `null` when that is not known.
+    #[schema(value_type = Option<String>)]
+    pub deleted_by: Option<Uuid>,
+    /// Their name; `null` when that is not known.
+    pub deleted_by_name: Option<String>,
+    /// When the core removes it for good: `deleted_at` plus
+    /// [`TICKET_TRASH_RETENTION_DAYS`].
+    pub purge_after: DateTime<Utc>,
+    /// The tickets that went into the trash with it; a restore brings them
+    /// back.
+    pub tickets: i64,
+}
+
+/// The answer of `POST /work/projects/:id/restore`: the project back at a
+/// new version, with the tickets that went into the trash with it (each at
+/// a new version, so the change feed reports them as ordinary changes). A
+/// sprint completed in the meantime is cleared from its tickets.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, ToSchema, TS)]
+#[ts(export_to = "work/")]
+pub struct RestoredProjectResponse {
+    #[schema(value_type = Object)]
+    pub project: ProjectResponse,
+    /// The tickets restored with it.
+    pub tickets: i64,
+}
+
+/// The answer of `POST /work/projects/:id/purge`: the project removed for
+/// good, with everything that hung off it. There is no undo.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, ToSchema, TS)]
+#[ts(export_to = "work/")]
+pub struct PurgedProjectResponse {
+    pub id: String,
+    /// The tickets removed for good with it, those of the ticket trash
+    /// included.
+    pub tickets: i64,
+}
+
 /// `PATCH /work/tickets/:id/status`.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
 #[serde(deny_unknown_fields)]
@@ -2649,6 +2753,48 @@ mod tests {
         assert_eq!(json["deleted_by"], json!(null));
         let back: TrashedTicketResponse = serde_json::from_value(json).expect("parse");
         assert_eq!(back, row);
+    }
+
+    /// G-047: a project in the trash as the wire carries it, purged after
+    /// the ticket trash's retention, and every answer of the project trash
+    /// with the schema the gateway documents it with.
+    #[test]
+    fn a_trashed_project_purges_with_the_ticket_trash_and_has_a_schema() {
+        use utoipa::PartialSchema;
+        let deleted_at = DateTime::parse_from_rfc3339("2026-12-17T10:00:00Z")
+            .expect("time")
+            .with_timezone(&Utc);
+        let row = TrashedProjectResponse {
+            id: "p".into(),
+            key: "WEB".into(),
+            name: "Web".into(),
+            color: None,
+            archived: false,
+            deleted_at,
+            deleted_by: None,
+            deleted_by_name: None,
+            purge_after: deleted_at + chrono::Duration::days(TICKET_TRASH_RETENTION_DAYS),
+            tickets: 12,
+        };
+        let json = serde_json::to_value(&row).expect("serialise");
+        assert_eq!(json["purge_after"], json!("2027-01-16T10:00:00Z"));
+        assert_eq!(json["tickets"], json!(12));
+        let back: TrashedProjectResponse = serde_json::from_value(json).expect("parse");
+        assert_eq!(back, row);
+        let row = serde_json::to_value(TrashedProjectResponse::schema()).expect("row");
+        assert_eq!(
+            row["properties"]["deleted_by"]["type"],
+            json!(["string", "null"])
+        );
+        for schema in [
+            DeletedProjectResponse::schema(),
+            RestoredProjectResponse::schema(),
+            PurgedProjectResponse::schema(),
+        ] {
+            let schema = serde_json::to_value(schema).expect("schema");
+            assert!(schema["properties"]["tickets"].is_object(), "{schema}");
+        }
+        const { assert!(PROJECT_TRASH_LIST_MAX > 0) };
     }
 
     /// G-113: the page of "my time" as the wire carries it, and its schema

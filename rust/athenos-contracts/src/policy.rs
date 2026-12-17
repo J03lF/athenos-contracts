@@ -44,7 +44,7 @@ use crate::workspace::WorkspaceMemberRole;
 
 /// The rules' revision. Bumped whenever a verdict in the matrix changes
 /// (`tests/policy_matrix.rs` keeps the history).
-pub const POLICY_REVISION: u32 = 11;
+pub const POLICY_REVISION: u32 = 12;
 
 /// The most an open link may grant (J6). Admins and owners are invited by
 /// email only: a forwarded link must not hand out the workspace.
@@ -753,6 +753,12 @@ pub enum Action {
     /// guest tier; any team's with "Teams verwalten".
     #[serde(rename = "view.share.team")]
     ViewShareTeam,
+    /// Move a project, with its tickets, to the workspace's trash (G-047).
+    /// Governance: the workspace's owners and admins, as the trash's
+    /// `ticket.restore` and `ticket.purge`, which restore it from there or
+    /// remove it for good.
+    #[serde(rename = "project.delete")]
+    ProjectDelete,
 }
 
 /// Whether an action changes something. Platform guests do no `Write`
@@ -798,7 +804,7 @@ pub enum Fact {
 
 impl Action {
     /// Every action, in wire order.
-    pub const ALL: [Action; 51] = [
+    pub const ALL: [Action; 52] = [
         Action::AdminAccess,
         Action::WorkspaceCreate,
         Action::SlaRead,
@@ -850,6 +856,7 @@ impl Action {
         Action::TicketPurge,
         Action::ViewShareWorkspace,
         Action::ViewShareTeam,
+        Action::ProjectDelete,
     ];
 
     /// The wire name (`ticket.edit`), the same string serde writes.
@@ -906,6 +913,7 @@ impl Action {
             Action::AttachmentDelete => "attachment.delete",
             Action::ViewShareWorkspace => "view.share.workspace",
             Action::ViewShareTeam => "view.share.team",
+            Action::ProjectDelete => "project.delete",
         }
     }
 
@@ -946,6 +954,10 @@ impl Action {
             // restore or purge is judged on the workspace (the core checks
             // an archived project itself).
             Action::TicketRestore | Action::TicketPurge => ActionScope::Workspace,
+            // A project's delete into the trash (G-047) is judged on its
+            // workspace like the trash's own rights: governance, which no
+            // override of a project changes.
+            Action::ProjectDelete => ActionScope::Workspace,
             _ => ActionScope::Workspace,
         }
     }
@@ -1070,6 +1082,9 @@ pub const fn requires(action: Action) -> Need {
         // settings pages; `the_trash_is_gated_exactly_like_the_settings`
         // in tests/policy_matrix.rs holds the two together.
         Action::TicketRestore | Action::TicketPurge => Need::Governance(Governance::Runs),
+        // A project's delete into the trash (G-047): the same rule, so the
+        // web's project settings may gate it like the trash page.
+        Action::ProjectDelete => Need::Governance(Governance::Runs),
         Action::MembersRoleChange => Need::Governance(Governance::RoleChange),
         Action::MembersRemove => Need::Governance(Governance::Remove),
         Action::MembersRolesAssign => Need::Assign(P::MembersRolesAssign),
@@ -2051,7 +2066,7 @@ mod tests {
                 serde_json::from_value(serde_json::json!(action.as_str())).expect("parse");
             assert_eq!(back, action);
         }
-        assert_eq!(seen.len(), 51);
+        assert_eq!(seen.len(), 52);
     }
 
     #[test]

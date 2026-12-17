@@ -31,6 +31,7 @@ export type { CreateTicketLinkRequest } from '../generated/work/CreateTicketLink
 export type { CreateTicketRequest } from '../generated/work/CreateTicketRequest';
 export type { CumulativeFlowDayResponse } from '../generated/work/CumulativeFlowDayResponse';
 export type { DeletedTicketResponse } from '../generated/work/DeletedTicketResponse';
+export type { DeletedProjectResponse } from '../generated/work/DeletedProjectResponse';
 export type { DurationStatsResponse } from '../generated/work/DurationStatsResponse';
 export type { FlowMetricsQuery } from '../generated/work/FlowMetricsQuery';
 export type { FlowMetricsResponse } from '../generated/work/FlowMetricsResponse';
@@ -63,8 +64,10 @@ export type { ProjectReportResponse } from '../generated/work/ProjectReportRespo
 export type { ProjectResponse } from '../generated/work/ProjectResponse';
 export type { ProjectStatus } from '../generated/work/ProjectStatus';
 export type { PurgedTicketResponse } from '../generated/work/PurgedTicketResponse';
+export type { PurgedProjectResponse } from '../generated/work/PurgedProjectResponse';
 export type { ReportSprintResponse } from '../generated/work/ReportSprintResponse';
 export type { RestoredTicketResponse } from '../generated/work/RestoredTicketResponse';
+export type { RestoredProjectResponse } from '../generated/work/RestoredProjectResponse';
 export type { SetLabelsRequest } from '../generated/work/SetLabelsRequest';
 export type { SprintBurnDownResponse } from '../generated/work/SprintBurnDownResponse';
 export type { SprintCompletionStats } from '../generated/work/SprintCompletionStats';
@@ -83,6 +86,7 @@ export type { TicketResponse } from '../generated/work/TicketResponse';
 export type { TicketStatus } from '../generated/work/TicketStatus';
 export type { TicketTrashQuery } from '../generated/work/TicketTrashQuery';
 export type { TrashedTicketResponse } from '../generated/work/TrashedTicketResponse';
+export type { TrashedProjectResponse } from '../generated/work/TrashedProjectResponse';
 export type { TicketWatcherListResponse } from '../generated/work/TicketWatcherListResponse';
 export type { TicketWatcherResponse } from '../generated/work/TicketWatcherResponse';
 export type { ThroughputWeekResponse } from '../generated/work/ThroughputWeekResponse';

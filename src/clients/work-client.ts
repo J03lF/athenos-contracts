@@ -21,6 +21,10 @@ import type {
   DeletedTicketResponse,
   PurgedTicketResponse,
   RestoredTicketResponse,
+  DeletedProjectResponse,
+  PurgedProjectResponse,
+  RestoredProjectResponse,
+  TrashedProjectResponse,
   TicketTrashQuery,
   TrashedTicketResponse,
   CreateLabelRequest,
@@ -501,6 +505,62 @@ export class WorkApiClient {
   updateProject(id: string, body: UpdateProjectRequest): Promise<ProjectResponse> {
     return this.http
       .patch<ApiEnvelope<ProjectResponse>>(`/work/projects/${id}`, body)
+      .then(unwrap);
+  }
+  // ---------- Project trash (G-047) ----------
+  /**
+   * Move a project, with its live tickets, to the workspace's trash for
+   * `TICKET_TRASH_RETENTION_DAYS` days (`purge_after`), where the
+   * workspace's owners and admins can restore it. Owners and admins only
+   * (`project.delete`); an archived project too.
+   */
+  deleteProject(id: string): Promise<DeletedProjectResponse> {
+    return this.http
+      .delete<ApiEnvelope<DeletedProjectResponse>>(
+        `/work/projects/${encodeURIComponent(id)}`,
+      )
+      .then(unwrap);
+  }
+  /**
+   * The projects in the workspace's trash, newest deletion first (at most
+   * `PROJECT_TRASH_LIST_MAX`). Owners and admins only (`403` otherwise).
+   */
+  listProjectTrash(
+    workspaceId: string,
+    init: RequestOptions = {},
+  ): Promise<TrashedProjectResponse[]> {
+    return this.http
+      .get<ApiEnvelope<TrashedProjectResponse[]>>(
+        `/work/workspaces/${encodeURIComponent(workspaceId)}/project-trash`,
+        { signal: init.signal },
+      )
+      .then(unwrap);
+  }
+  /**
+   * Bring a project back from the trash with the tickets that went with
+   * it, at a new version. One not in the trash is a `409`
+   * (`details.reason` `TICKET_NOT_IN_TRASH_REASON`). Owners and admins only.
+   */
+  restoreProject(id: string): Promise<RestoredProjectResponse> {
+    return this.http
+      .post<ApiEnvelope<RestoredProjectResponse>>(
+        `/work/projects/${encodeURIComponent(id)}/restore`,
+        {},
+      )
+      .then(unwrap);
+  }
+  /**
+   * Remove a project from the trash for good now, with its tickets,
+   * sprints, releases and everything else of it; there is no undo. One not
+   * in the trash is a `409` (`TICKET_NOT_IN_TRASH_REASON`). Owners and
+   * admins only.
+   */
+  purgeProject(id: string): Promise<PurgedProjectResponse> {
+    return this.http
+      .post<ApiEnvelope<PurgedProjectResponse>>(
+        `/work/projects/${encodeURIComponent(id)}/purge`,
+        {},
+      )
       .then(unwrap);
   }
   updateProjectCustomValues(

@@ -50,6 +50,9 @@ use athenos_contracts::workspace::WorkspaceMemberRole as R;
 /// `workspace.settings.edit`, and `view.share.team`: the team's members
 /// above the guest tier, any team's with "Teams verwalten"; no other
 /// verdict moved.
+///
+/// 12: deleting a project into the trash (G-047) — `project.delete`,
+/// governance like `workspace.settings.edit`; no other verdict moved.
 const RECORDED: &[(u32, &str)] = &[
     (1, "61b199d11696ad0c"),
     (2, "aaa9fb11da7f0950"),
@@ -62,6 +65,7 @@ const RECORDED: &[(u32, &str)] = &[
     (9, "9f46cbff63e62ba8"),
     (10, "3ec305f9f6d68439"),
     (11, "db5ab3c5621567a2"),
+    (12, "0e20fef78af16b32"),
 ];
 
 /// Subjects, in the table's column order.
@@ -101,6 +105,9 @@ const TABLE: &[(Action, [Cell; 16])] = &[
     // page it sits on; "Tickets löschen (alle)" does not reach it.
     (Action::TicketRestore,        [Y,   Y,   N,   N,   N,   N,   N,   N,   N,   N,   N,   N,   N,   N,   N,   N]),
     (Action::TicketPurge,          [Y,   Y,   N,   N,   N,   N,   N,   N,   N,   N,   N,   N,   N,   N,   N,   N]),
+    // G-047: a project goes into that trash by the owners and admins alone,
+    // archived or not; "Projekte bearbeiten" does not reach it.
+    (Action::ProjectDelete,        [Y,   Y,   N,   N,   N,   N,   N,   N,   N,   N,   N,   N,   N,   N,   N,   N]),
     // G-081 (decision of 2026-11-27): a view of the whole workspace is its
     // owners' and admins'; a team's is its members' (`Own`: in the team),
     // never a guest's, and anyone's with "Teams verwalten".
@@ -739,7 +746,13 @@ fn ticket_planning_is_the_roles_tick() {
 /// whatever the facts.
 #[test]
 fn the_trash_is_gated_exactly_like_the_settings() {
-    for action in [Action::TicketRestore, Action::TicketPurge] {
+    // A project's delete into the trash (G-047) too: the web's project
+    // settings gate it like the trash page.
+    for action in [
+        Action::TicketRestore,
+        Action::TicketPurge,
+        Action::ProjectDelete,
+    ] {
         assert_eq!(requires(action), requires(Action::WorkspaceSettingsEdit));
         assert_eq!(action.kind(), Action::WorkspaceSettingsEdit.kind());
         assert_eq!(action.scope(), Action::WorkspaceSettingsEdit.scope());
