@@ -28,6 +28,9 @@ import type {
   CreateProjectRequest,
   CreateSprintRequest,
   CreateTicketLinkRequest,
+  CloseAsDuplicateRequest,
+  CloseAsDuplicateResponse,
+  UndoCloseAsDuplicateRequest,
   CreateTicketRequest,
   InboxEntryResponse,
   InboxQuery,
@@ -744,6 +747,36 @@ export class WorkApiClient {
         `/work/tickets/${ticketId}/links/${encodeURIComponent(relation)}/${encodeURIComponent(toTicketId)}`,
       )
       .then(() => undefined);
+  }
+  /**
+   * Close a ticket as a duplicate of another of its workspace (G-042):
+   * linked, moved into its project's first `done` status, its watchers
+   * added to the original's. The answer carries what an undo sends.
+   */
+  closeAsDuplicate(
+    ticketId: string,
+    body: CloseAsDuplicateRequest,
+  ): Promise<CloseAsDuplicateResponse> {
+    return this.http
+      .post<ApiEnvelope<CloseAsDuplicateResponse>>(
+        `/work/tickets/${encodeURIComponent(ticketId)}/close-as-duplicate`,
+        body,
+      )
+      .then(unwrap);
+  }
+  /**
+   * Take a close as a duplicate back (G-042): the status before, the link
+   * when the close made it, the watchers it added. Answers like
+   * `updateTicketStatus`.
+   */
+  undoCloseAsDuplicate(
+    ticketId: string,
+    body: UndoCloseAsDuplicateRequest,
+  ): Promise<TicketWriteResponse> {
+    return this.http.post<TicketWriteResponse>(
+      `/work/tickets/${encodeURIComponent(ticketId)}/close-as-duplicate/undo`,
+      body,
+    );
   }
 
   // ---------- Watchers ----------

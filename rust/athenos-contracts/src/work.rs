@@ -1568,6 +1568,80 @@ pub struct TicketLinkDeletedResponse {
     pub deleted: bool,
 }
 
+// ============================================================
+// Close as a duplicate (G-042)
+// ============================================================
+
+/// `409` (`details.reason`) of a close as a duplicate: the ticket is
+/// finished already (a status of the category `done`). A finished ticket
+/// is linked as a duplicate by hand (`POST …/links`, `duplicates`).
+pub const DUPLICATE_CLOSED_REASON: &str = "duplicate_closed";
+/// `409`: the original is, along its own `duplicates` links, a duplicate
+/// of this ticket; closing would close the circle.
+pub const DUPLICATE_CYCLE_REASON: &str = "duplicate_cycle";
+/// `409`: the ticket's project offers no live status of the category
+/// `done` to close it in.
+pub const DUPLICATE_NO_STATUS_REASON: &str = "duplicate_no_status";
+
+/// `POST /work/tickets/:id/close-as-duplicate` (G-042): the ticket of the
+/// path is a duplicate of `original_id`, a ticket of the same workspace
+/// (not itself, and not one that is already a duplicate of it along the
+/// `duplicates` links, `409` [`DUPLICATE_CYCLE_REASON`]). In one statement
+/// the core links the two (`duplicates`, and `duplicated_by` back), moves
+/// the duplicate into the first live status of the category `done` its
+/// project offers (the status write's rules: `ticket.close`, the fields
+/// required at close, the status rules) and adds its watchers who may
+/// read the original to the original's, without a line or a notice per
+/// person: one feed line on each ticket. Comments and files stay with the
+/// duplicate. `ticket.edit` on the duplicate and a read of the original.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export_to = "work/")]
+pub struct CloseAsDuplicateRequest {
+    pub original_id: String,
+    /// The base of the change: for `status`, the status the client saw
+    /// (`409 ATH-RES-003` when it changed meanwhile). See
+    /// [`TicketExpected`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub expected: Option<TicketExpected>,
+}
+
+/// The answer of a close as a duplicate: the duplicate as it is now, its
+/// link to the original (with the original in full, as a link list shows
+/// it), and what an undo needs.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
+#[ts(export_to = "work/")]
+pub struct CloseAsDuplicateResponse {
+    pub ticket: TicketResponse,
+    pub link: TicketLinkResponse,
+    /// The status the duplicate had before (an undo's `status`).
+    pub previous_status: String,
+    /// Whether the close made the link; `false` when the two were linked
+    /// as duplicates already (an undo's `unlink`).
+    pub link_created: bool,
+}
+
+/// `POST /work/tickets/:id/close-as-duplicate/undo` (G-042): takes a close
+/// as a duplicate back in one statement. The ticket goes back to `status`
+/// (the status write's rules; `expected.status` the status the close
+/// left it in), the link to `original_id` goes when `unlink` says so, and
+/// the watchers the close added to the original go, never one who watched
+/// the original before. Answers the ticket like a status write.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export_to = "work/")]
+pub struct UndoCloseAsDuplicateRequest {
+    pub original_id: String,
+    /// The status to go back to (the close's `previous_status`).
+    pub status: String,
+    /// Remove the link (the close's `link_created`).
+    pub unlink: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub expected: Option<TicketExpected>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
 #[ts(export_to = "work/")]
 pub struct TicketWatcherResponse {
@@ -2721,5 +2795,58 @@ mod tests {
             .remove("open_blocker_count");
         let read: TicketResponse = serde_json::from_value(older).expect("older ticket");
         assert_eq!(read.open_blocker_count, 0);
+    }
+
+    /// G-042: the close names the original and may carry its base; the
+    /// undo names the status to go back to and whether the link goes.
+    /// Both refuse a field they do not know, as every request does.
+    #[test]
+    fn a_close_as_a_duplicate_and_its_undo_say_what_they_need() {
+        let close: CloseAsDuplicateRequest =
+            serde_json::from_value(json!({ "original_id": "o" })).expect("close");
+        assert_eq!(close.expected, None);
+        assert_eq!(
+            serde_json::to_value(&close).expect("serialise"),
+            json!({ "original_id": "o" })
+        );
+        let based: CloseAsDuplicateRequest =
+            serde_json::from_value(json!({ "original_id": "o", "expected": { "status": "open" } }))
+                .expect("close with a base");
+        assert_eq!(
+            based.expected.and_then(|e| e.status).as_deref(),
+            Some("open")
+        );
+        assert!(serde_json::from_value::<CloseAsDuplicateRequest>(
+            json!({ "original_id": "o", "status": "done" })
+        )
+        .is_err());
+        let undo: UndoCloseAsDuplicateRequest = serde_json::from_value(json!({
+            "original_id": "o", "status": "in_progress", "unlink": true,
+            "expected": { "status": "done" }
+        }))
+        .expect("undo");
+        assert!(undo.unlink);
+        assert_eq!(undo.status, "in_progress");
+        assert!(serde_json::from_value::<UndoCloseAsDuplicateRequest>(
+            json!({ "original_id": "o", "status": "open" })
+        )
+        .is_err());
+        // The answer: the ticket, its link with the original in full, and
+        // what an undo sends back.
+        let answer: CloseAsDuplicateResponse = serde_json::from_value(json!({
+            "ticket": ticket("d", None),
+            "link": {
+                "relation": "duplicates", "ticket": ticket("o", None),
+                "created_at": "2026-12-17T00:00:00Z", "created_by": "u"
+            },
+            "previous_status": "in_progress",
+            "link_created": true
+        }))
+        .expect("answer");
+        assert_eq!(answer.link.relation, LinkRelation::Duplicates);
+        assert_eq!(answer.link.ticket.id, "o");
+        assert!(answer.link_created);
+        assert_ne!(DUPLICATE_CLOSED_REASON, DUPLICATE_CYCLE_REASON);
+        assert_ne!(DUPLICATE_CYCLE_REASON, DUPLICATE_NO_STATUS_REASON);
     }
 }

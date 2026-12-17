@@ -75,6 +75,9 @@ export type { TicketCommentResponse } from '../generated/work/TicketCommentRespo
 export type { TicketCommentsQuery } from '../generated/work/TicketCommentsQuery';
 export type { TicketLinkDeletedResponse } from '../generated/work/TicketLinkDeletedResponse';
 export type { TicketLinkResponse } from '../generated/work/TicketLinkResponse';
+export type { CloseAsDuplicateRequest } from '../generated/work/CloseAsDuplicateRequest';
+export type { CloseAsDuplicateResponse } from '../generated/work/CloseAsDuplicateResponse';
+export type { UndoCloseAsDuplicateRequest } from '../generated/work/UndoCloseAsDuplicateRequest';
 export type { TicketPriority } from '../generated/work/TicketPriority';
 export type { TicketResponse } from '../generated/work/TicketResponse';
 export type { TicketStatus } from '../generated/work/TicketStatus';
