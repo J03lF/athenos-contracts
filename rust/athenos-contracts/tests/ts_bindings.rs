@@ -27,10 +27,10 @@ use std::path::{Path, PathBuf};
 
 use athenos_contracts::{
     account, activity, admin, athenos_ai, attachments, auth, boot, calendar, code_links, common,
-    dashboard, data_transfer, docs, edit, field_assignments, field_definitions, integrations,
-    legal, limits, listing, mail, notifications, overrides, policy, project_stats, queues,
-    release_notes, roadmap, roles, search, shared_views, status_rules, teams, ticket_changes,
-    ticket_check, ticket_types, timer, user, work, workflow, workspace,
+    dashboard, data_transfer, docs, edit, favorites, field_assignments, field_definitions,
+    integrations, legal, limits, listing, mail, notifications, overrides, policy, project_stats,
+    queues, release_notes, roadmap, roles, search, shared_views, status_rules, teams,
+    ticket_changes, ticket_check, ticket_types, timer, user, work, workflow, workspace,
 };
 use ts_rs::{Config, TS};
 
@@ -423,6 +423,12 @@ fn render(out: &Path) {
         shared_views::SharedViewListResponse,
         shared_views::CreateSharedViewRequest,
         shared_views::UpdateSharedViewRequest,
+        // favourites (G-089)
+        favorites::FavoriteKind,
+        favorites::FavoriteResponse,
+        favorites::FavoriteListResponse,
+        favorites::CreateFavoriteRequest,
+        favorites::ReorderFavoritesRequest,
         // code connections and a ticket's development links (G-021)
         code_links::CodeProvider,
         code_links::CodeHookEvent,

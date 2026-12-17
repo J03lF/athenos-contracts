@@ -16,6 +16,7 @@ pub mod dashboard;
 pub mod data_transfer;
 pub mod docs;
 pub mod edit;
+pub mod favorites;
 pub mod field_assignments;
 pub mod field_definitions;
 pub mod integrations;
