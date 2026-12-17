@@ -2,15 +2,39 @@ import type { ApiResponse, ListResponse } from './common';
 import type { FeatureFlagState } from '../generated/auth/FeatureFlagState';
 import type { RegistrationMode } from '../generated/auth/RegistrationMode';
 import type { StreamTicket } from '../generated/auth/StreamTicket';
+import type { ProviderIdentities } from '../generated/auth/ProviderIdentities';
+import type { ProviderInfo } from '../generated/auth/ProviderInfo';
+import type { ProviderLinked } from '../generated/auth/ProviderLinked';
+import type { ProviderLinkRequired } from '../generated/auth/ProviderLinkRequired';
+import type { ProviderSignup } from '../generated/auth/ProviderSignup';
+import type { ProviderStarted } from '../generated/auth/ProviderStarted';
 
 /**
- * Auth wire types. `RegistrationMode`, `FeatureFlagState` and `StreamTicket` are generated
- * from `rust/athenos-contracts/src/auth.rs` (ts-rs); the rest is still
- * hand-written and mirrors that file.
+ * Auth wire types. `RegistrationMode`, `FeatureFlagState`, `StreamTicket` and
+ * the provider sign-in types are generated from
+ * `rust/athenos-contracts/src/auth.rs` (ts-rs); the rest is still
+ * hand-written and mirrors that file (`ProviderSignedIn` and `ProviderFinish`
+ * included: they build on `AuthSession`; `tests/ts_bindings.rs` compares their
+ * field names with the Rust types).
  */
 export type { FeatureFlagState } from '../generated/auth/FeatureFlagState';
 export type { RegistrationMode } from '../generated/auth/RegistrationMode';
 export type { StreamTicket } from '../generated/auth/StreamTicket';
+export type { SignInProvider } from '../generated/auth/SignInProvider';
+export type { ProviderIntent } from '../generated/auth/ProviderIntent';
+export type { SignInMethod } from '../generated/auth/SignInMethod';
+export type { ProviderInfo } from '../generated/auth/ProviderInfo';
+export type { ProviderStartRequest } from '../generated/auth/ProviderStartRequest';
+export type { ProviderFinishRequest } from '../generated/auth/ProviderFinishRequest';
+export type { ProviderSignupRequest } from '../generated/auth/ProviderSignupRequest';
+export type { ProviderLinkRequest } from '../generated/auth/ProviderLinkRequest';
+export type { PasswordSetRequest } from '../generated/auth/PasswordSetRequest';
+export type { ProviderStarted } from '../generated/auth/ProviderStarted';
+export type { ProviderLinked } from '../generated/auth/ProviderLinked';
+export type { ProviderLinkRequired } from '../generated/auth/ProviderLinkRequired';
+export type { ProviderSignup } from '../generated/auth/ProviderSignup';
+export type { ProviderIdentities } from '../generated/auth/ProviderIdentities';
+export type { ProviderIdentity } from '../generated/auth/ProviderIdentity';
 
 export interface LoginRequest {
   email: string;
@@ -157,3 +181,30 @@ export interface PasswordConfirmResponseData {
 }
 
 export type PasswordConfirmResponse = ApiResponse<PasswordConfirmResponseData>;
+
+/**
+ * Signed in through a provider (`POST /auth/oauth/finish`, outcome
+ * `signed_in`): a session like `login/confirm`'s, where to go next, and
+ * whether this finish just created the account.
+ */
+export type ProviderSignedIn = AuthSession & {
+  return_to?: string | null;
+  created?: boolean;
+};
+
+/** What `POST /auth/oauth/finish` answers, by `outcome`. */
+export type ProviderFinish =
+  | ({ outcome: 'signed_in' } & ProviderSignedIn)
+  | ({ outcome: 'linked' } & ProviderLinked)
+  | ({ outcome: 'link_required' } & ProviderLinkRequired)
+  | ({ outcome: 'signup' } & ProviderSignup);
+
+/** `GET /auth/providers`: the configured providers, in button order. */
+export type ProviderListResponse = ListResponse<ProviderInfo>;
+export type ProviderStartedResponse = ApiResponse<ProviderStarted>;
+export type ProviderFinishResponse = ApiResponse<ProviderFinish>;
+export type ProviderLinkedResponse = ApiResponse<ProviderLinked>;
+export type ProviderIdentitiesResponse = ApiResponse<ProviderIdentities>;
+
+/** The path below the app address a provider sends the browser back to. */
+export const PROVIDER_RETURN_PATH = '/auth/return';

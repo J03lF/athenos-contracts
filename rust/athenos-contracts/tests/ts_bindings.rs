@@ -277,6 +277,24 @@ fn render(out: &Path) {
         // auth (the rest of auth is still hand-written)
         auth::FeatureFlagState,
         auth::StreamTicket,
+        // sign-in through Google, Microsoft and GitHub (oauth-2026-12-16);
+        // `ProviderSignedIn` and `ProviderFinish` are hand-written in
+        // `src/payloads/auth.ts` (they flatten `AuthSession`), compared below
+        auth::SignInProvider,
+        auth::ProviderIntent,
+        auth::SignInMethod,
+        auth::ProviderInfo,
+        auth::ProviderStartRequest,
+        auth::ProviderFinishRequest,
+        auth::ProviderSignupRequest,
+        auth::ProviderLinkRequest,
+        auth::PasswordSetRequest,
+        auth::ProviderStarted,
+        auth::ProviderLinked,
+        auth::ProviderLinkRequired,
+        auth::ProviderSignup,
+        auth::ProviderIdentities,
+        auth::ProviderIdentity,
         // the boot answer of the refresh (P9a)
         boot::BootFacts,
         // common
@@ -1578,4 +1596,155 @@ fn generated_typescript_is_current() {
          (or `npm run generate`) and commit the result.",
         problems.join("\n  ")
     );
+}
+
+/// The field names of a hand-written TypeScript object type: the lines
+/// `name: …` / `name?: …` between `start` and the next line that is
+/// exactly `end`.
+fn hand_written_fields(source: &str, start: &str, end: &str) -> Vec<String> {
+    let from = source
+        .find(start)
+        .unwrap_or_else(|| panic!("`{start}` not found"));
+    let body = &source[from + start.len()..];
+    let mut fields = Vec::new();
+    for line in body.lines() {
+        let line = line.trim();
+        if line == end {
+            return fields;
+        }
+        let name: String = line
+            .chars()
+            .take_while(|ch| ch.is_ascii_alphanumeric() || *ch == '_')
+            .collect();
+        let rest = &line[name.len()..];
+        if !name.is_empty() && (rest.starts_with(':') || rest.starts_with("?:")) {
+            fields.push(name);
+        }
+    }
+    panic!("`{start}` has no end `{end}`");
+}
+
+/// `ProviderSignedIn` and `ProviderFinish` flatten `AuthSession`, which has
+/// no generated type, so they are hand-written in `src/payloads/auth.ts`.
+/// Their field names and outcomes must be the Rust ones.
+#[test]
+fn hand_written_provider_types_match_the_rust_ones() {
+    use std::collections::BTreeSet;
+
+    let source = fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/payloads/auth.ts"),
+    )
+    .unwrap();
+
+    let user = auth::AuthUser {
+        id: uuid::Uuid::nil().to_string(),
+        email: "anna@example.com".into(),
+        display_name: "Anna".into(),
+        role: auth::UserRole::User,
+        status: auth::UserStatus::Active,
+        last_login_at: None,
+    };
+    let session = auth::AuthSession {
+        token: "t".into(),
+        expires_at: chrono::Utc::now(),
+        user,
+        // Core -> edge only; the browser never sees them.
+        refresh_token: None,
+        refresh_expires_at: None,
+    };
+    let signed_in = auth::ProviderSignedIn {
+        session: session.clone(),
+        return_to: Some("/app".into()),
+        created: true,
+    };
+
+    let keys = |value: serde_json::Value| -> BTreeSet<String> {
+        value.as_object().unwrap().keys().cloned().collect()
+    };
+    let rust_session = keys(serde_json::to_value(&session).unwrap());
+    let rust_signed_in = keys(serde_json::to_value(&signed_in).unwrap());
+
+    let ts_session: BTreeSet<String> =
+        hand_written_fields(&source, "export interface AuthSession {", "}")
+            .into_iter()
+            .collect();
+    assert_eq!(ts_session, rust_session, "AuthSession");
+    let mut ts_signed_in: BTreeSet<String> = hand_written_fields(
+        &source,
+        "export type ProviderSignedIn = AuthSession & {",
+        "};",
+    )
+    .into_iter()
+    .collect();
+    ts_signed_in.extend(ts_session);
+    assert_eq!(ts_signed_in, rust_signed_in, "ProviderSignedIn");
+
+    // Every outcome of the Rust enum, with the type the TypeScript union
+    // joins to it.
+    let at = chrono::Utc::now();
+    let outcomes = [
+        (
+            auth::ProviderFinish::SignedIn(signed_in),
+            "ProviderSignedIn",
+        ),
+        (
+            auth::ProviderFinish::Linked(auth::ProviderLinked {
+                provider: auth::SignInProvider::Google,
+                return_to: None,
+            }),
+            "ProviderLinked",
+        ),
+        (
+            auth::ProviderFinish::LinkRequired(auth::ProviderLinkRequired {
+                provider: auth::SignInProvider::Google,
+                email: "anna@example.com".into(),
+                ticket: "pt_x".into(),
+                expires_at: at,
+                methods: vec![auth::SignInMethod::Password],
+            }),
+            "ProviderLinkRequired",
+        ),
+        (
+            auth::ProviderFinish::Signup(auth::ProviderSignup {
+                provider: auth::SignInProvider::Google,
+                email: "anna@example.com".into(),
+                display_name: None,
+                ticket: "pt_x".into(),
+                expires_at: at,
+                needs_key: false,
+                needs_consent: false,
+            }),
+            "ProviderSignup",
+        ),
+    ];
+    let union_start = source
+        .find("export type ProviderFinish =")
+        .expect("ProviderFinish");
+    let union: String = source[union_start..]
+        .lines()
+        .skip(1)
+        .take_while(|line| line.trim_start().starts_with('|'))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let mut ts_outcomes = BTreeSet::new();
+    for line in union.lines() {
+        let tag = line
+            .split("outcome: '")
+            .nth(1)
+            .and_then(|rest| rest.split('\'').next())
+            .unwrap_or_else(|| panic!("no outcome in `{line}`"));
+        ts_outcomes.insert(tag.to_string());
+    }
+    let mut rust_outcomes = BTreeSet::new();
+    for (outcome, ts_type) in outcomes {
+        let wire = serde_json::to_value(&outcome).unwrap();
+        let tag = wire["outcome"].as_str().unwrap().to_string();
+        let expected = format!("({{ outcome: '{tag}' }} & {ts_type})");
+        assert!(
+            union.contains(&expected),
+            "ProviderFinish lacks `{expected}`:\n{union}"
+        );
+        rust_outcomes.insert(tag);
+    }
+    assert_eq!(ts_outcomes, rust_outcomes, "ProviderFinish outcomes");
 }
