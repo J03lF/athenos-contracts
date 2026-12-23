@@ -57,6 +57,12 @@ pub const ACCESS_KEY_DEFAULT_EXPIRY_DAYS: u16 = 90;
 /// with `Retry-After`).
 pub const ACCESS_KEY_REQUESTS_PER_MINUTE: u32 = 120;
 
+/// The gateway's MCP endpoint (`POST`, no `GET`): keys only, no sessions.
+/// Each of its tools calls one other route of [`KEY_ROUTES`] with the key
+/// it was called with, so it has no rights of its own; the core has no such
+/// route.
+pub const MCP_PATH: &str = "/mcp";
+
 /// `403`: the route is not open to keys ([`KEY_ROUTES`]).
 pub const ACCESS_KEY_ROUTE_REASON: &str = "access_key_route";
 /// `403`: the route writes and the key only reads.
@@ -163,6 +169,13 @@ pub const KEY_ROUTES: &[KeyRoute] = &[
     writes("POST", "/work/tickets/{}/comments"),
     writes("POST", "/work/tickets/{}/labels/set"),
     writes("POST", "/work/tickets/{}/worklogs"),
+    // Open to a reading key; a tool that writes asks for the scope of the
+    // route it calls.
+    KeyRoute {
+        method: "POST",
+        path: MCP_PATH,
+        scope: AccessKeyScope::Read,
+    },
 ];
 
 /// The entry of [`KEY_ROUTES`] for a route, if there is one.
@@ -390,7 +403,7 @@ mod tests {
             assert_ne!(route.method, "DELETE", "{}", route.path);
             assert_eq!(
                 route.scope == AccessKeyScope::Read,
-                route.method == "GET",
+                route.method == "GET" || route.path == MCP_PATH,
                 "{} {}",
                 route.method,
                 route.path
