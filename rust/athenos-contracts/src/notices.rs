@@ -13,6 +13,17 @@ use utoipa::ToSchema;
 /// [`InboxNotice::kind`]: somebody put the reader on a ticket's watch list
 /// (`PUT /work/tickets/:id/watchers/:user_id`).
 pub const NOTICE_WATCH_ADDED: &str = "watch_added";
+/// [`InboxNotice::kind`]: a page of the docs mentions the reader, who was
+/// not in its text before (DAY-20).
+pub const NOTICE_DOC_MENTIONED: &str = "doc_mentioned";
+
+/// The key of the person's `preferences` with the groups of notices they
+/// do not want, a list of [`NOTICE_GROUP_DOCS`] and what follows it; absent
+/// or empty, they get all. The server asks it when it writes a notice, so
+/// one that is there stays. A kind of no group cannot be switched off.
+pub const NOTICES_OFF: &str = "notices_off";
+/// [`NOTICES_OFF`]: a mention in the docs.
+pub const NOTICE_GROUP_DOCS: &str = "docs";
 
 /// One notice. Read and archived like an entry: the `inbox_state` rules by
 /// its `id` and `created_at`.
