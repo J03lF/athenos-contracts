@@ -2261,8 +2261,8 @@ pub struct BurndownPointResponse {
 pub struct VelocityEntryResponse {
     pub sprint_id: String,
     pub name: String,
-    /// Points in the sprint when it closed; `null` if that was never
-    /// recorded.
+    /// Points in the sprint when it started (PLAN-1); for a sprint started
+    /// before that was recorded, when it closed; `null` if neither was.
     pub committed: Option<i64>,
     pub completed: i64,
 }
@@ -2302,12 +2302,34 @@ pub struct ReportSprintResponse {
     pub status: SprintStatus,
 }
 
+/// What the report's sprint was planned with, held and got done (PLAN-1).
+/// For a completed sprint the figures its completion recorded, whatever
+/// became of its tickets since; for a running one, its tickets now.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export_to = "work/")]
+pub struct ReportScopeResponse {
+    /// Points in the sprint when it started; `null` for a sprint started
+    /// before that was recorded, and for one not started yet.
+    pub committed_points: Option<i64>,
+    /// Tickets in the sprint when it started; `null` as the points are.
+    pub committed_tickets: Option<i64>,
+    pub total_points: i64,
+    pub total_tickets: i64,
+    pub done_points: i64,
+    pub done_tickets: i64,
+}
+
 /// Burndown, velocity and flow for a project.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
 #[ts(export_to = "work/")]
 pub struct ProjectReportResponse {
     /// The sprint the burndown is drawn for, or `null` when there is none.
     pub sprint: Option<ReportSprintResponse>,
+    /// That sprint's scope and what got done of it (PLAN-1); `null` without
+    /// a sprint, absent from an older core.
+    #[serde(default)]
+    #[ts(optional = nullable)]
+    pub scope: Option<ReportScopeResponse>,
     pub burndown: Vec<BurndownPointResponse>,
     pub velocity: Vec<VelocityEntryResponse>,
     /// The last 28 days, oldest first.
@@ -2752,6 +2774,33 @@ mod tests {
             serde_json::to_value(&other).expect("serialise"),
             json!({ "title": "1.9.0" })
         );
+    }
+
+    /// PLAN-1: a report says what its sprint was planned with, held and got
+    /// done; an older core leaves it out, which reads as not known.
+    #[test]
+    fn a_report_says_what_its_sprint_held() {
+        let mut wire = json!({
+            "sprint": {
+                "id": "s", "name": "Sprint 7", "start_date": "2026-12-07",
+                "end_date": "2026-12-18", "status": "completed"
+            },
+            "scope": {
+                "committed_points": 45, "committed_tickets": 14,
+                "total_points": 56, "total_tickets": 17,
+                "done_points": 11, "done_tickets": 5
+            },
+            "burndown": [], "velocity": [], "flow": [], "statuses": []
+        });
+        let read: ProjectReportResponse = serde_json::from_value(wire.clone()).expect("report");
+        assert_eq!(
+            read.scope.as_ref().and_then(|s| s.committed_points),
+            Some(45)
+        );
+        assert_eq!(serde_json::to_value(&read).expect("serialise"), wire);
+        wire.as_object_mut().expect("object").remove("scope");
+        let older: ProjectReportResponse = serde_json::from_value(wire).expect("older report");
+        assert_eq!(older.scope, None);
     }
 
     #[test]

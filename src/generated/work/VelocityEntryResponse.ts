@@ -5,7 +5,7 @@
  */
 export type VelocityEntryResponse = { sprint_id: string, name: string, 
 /**
- * Points in the sprint when it closed; `null` if that was never
- * recorded.
+ * Points in the sprint when it started (PLAN-1); for a sprint started
+ * before that was recorded, when it closed; `null` if neither was.
  */
 committed: number | null, completed: number, };

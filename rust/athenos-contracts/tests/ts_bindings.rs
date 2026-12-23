@@ -267,6 +267,7 @@ fn render(out: &Path) {
         work::MyWorkLogsMeta,
         work::MyWorkLogsPage,
         work::BurndownPointResponse,
+        work::ReportScopeResponse,
         work::VelocityEntryResponse,
         work::FlowPointResponse,
         work::StatusShareResponse,
