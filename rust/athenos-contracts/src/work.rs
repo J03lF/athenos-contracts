@@ -323,8 +323,9 @@ pub struct PerUserListQuery {
     pub workspace_id: Option<String>,
 }
 
-/// `GET /work/inbox` (W5-A): the per-user list's parameters, and
-/// `with_digests` for the caller's digests beside the entries.
+/// `GET /work/inbox` (W5-A): the per-user list's parameters, `with_digests`
+/// for the caller's digests and `with_notices` for their notices beside the
+/// entries.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq, TS)]
 #[ts(export_to = "work/", optional_fields)]
 pub struct InboxQuery {
@@ -336,6 +337,9 @@ pub struct InboxQuery {
     /// `true`: the answer carries `digests` (one more statement).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub with_digests: Option<bool>,
+    /// `true`: the answer carries `notices` (one more statement).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub with_notices: Option<bool>,
 }
 
 /// The per-user aggregates: `GET /work/stats` and `GET /work/my-tickets`.
@@ -1565,6 +1569,13 @@ pub struct InboxResponse {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub digests: Option<Vec<crate::notifications::InboxDigest>>,
+    /// Absent unless asked for (`with_notices=true`); newest first, the
+    /// caller's notices of the workspaces the inbox shows, each about
+    /// something they may still read. Each counts as one more unread entry,
+    /// like a digest.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub notices: Option<Vec<crate::notices::InboxNotice>>,
 }
 
 // ============================================================

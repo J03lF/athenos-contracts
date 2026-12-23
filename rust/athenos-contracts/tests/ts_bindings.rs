@@ -29,9 +29,10 @@ use std::path::{Path, PathBuf};
 use athenos_contracts::{
     account, activity, admin, athenos_ai, attachments, auth, boot, calendar, code_links, common,
     dashboard, data_transfer, docs, edit, favorites, field_assignments, field_definitions,
-    guest_access, integrations, legal, limits, listing, mail, notifications, overrides, policy,
-    project_stats, queues, release_notes, roadmap, roles, search, shared_views, status_rules,
-    teams, ticket_changes, ticket_check, ticket_types, timer, user, work, workflow, workspace,
+    guest_access, integrations, legal, limits, listing, mail, notices, notifications, overrides,
+    policy, project_stats, queues, release_notes, roadmap, roles, search, shared_views,
+    status_rules, teams, ticket_changes, ticket_check, ticket_types, timer, user, work, workflow,
+    workspace,
 };
 use ts_rs::{Config, TS};
 
@@ -553,6 +554,9 @@ fn render(out: &Path) {
         notifications::DigestResponse,
         notifications::DigestListResponse,
         notifications::InboxDigest,
+        notices::InboxNotice,
+        notices::NoticeDoc,
+        notices::NoticeTicket,
         release_notes::ReleaseNoteLanguage,
         release_notes::ReleaseNotesVariant,
         release_notes::ReleaseNotesFormat,

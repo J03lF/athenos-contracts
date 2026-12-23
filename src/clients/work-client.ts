@@ -191,6 +191,19 @@ export class WorkApiClient {
   }
 
   /**
+   * The inbox with the caller's digests and their notices beside its
+   * entries (CMP-15): all three are read and archived by the same rules.
+   */
+  inboxWithNotices(
+    q: Omit<InboxQuery, 'with_digests' | 'with_notices'> = {},
+  ): Promise<InboxResponse> {
+    const params = new URLSearchParams(perUserQs(q).slice(1));
+    params.set('with_digests', 'true');
+    params.set('with_notices', 'true');
+    return this.http.get<InboxResponse>(`/work/inbox?${params.toString()}`);
+  }
+
+  /**
    * Recent work changes from the audit trail, newest first: only projects
    * and tickets the caller can open; one workspace's with `workspaceId`
    * (403 for a non-member), else every workspace the caller is in.
@@ -847,8 +860,8 @@ export class WorkApiClient {
       .then(unwrap);
   }
   /**
-   * Start watching, as the caller. Watching is self-service — there is no
-   * endpoint for subscribing somebody else, by design.
+   * Start watching, as the caller. Somebody else is added with
+   * `addWatcher`; only they can take themselves off again.
    */
   watchTicket(ticketId: string): Promise<WatchStateResponse> {
     return this.http
@@ -858,6 +871,16 @@ export class WorkApiClient {
   unwatchTicket(ticketId: string): Promise<WatchStateResponse> {
     return this.http
       .delete<ApiEnvelope<WatchStateResponse>>(`/work/tickets/${ticketId}/watchers/me`)
+      .then(unwrap);
+  }
+  /**
+   * Put somebody who reads the ticket's project on its watch list (CMP-15);
+   * `ticket.edit`. They get a notice, once. `404` for everybody who does not
+   * read the project. Answers the list; adding them again changes nothing.
+   */
+  addWatcher(ticketId: string, userId: string): Promise<TicketWatcherListResponse> {
+    return this.http
+      .put<ApiEnvelope<TicketWatcherListResponse>>(`/work/tickets/${ticketId}/watchers/${userId}`)
       .then(unwrap);
   }
 }

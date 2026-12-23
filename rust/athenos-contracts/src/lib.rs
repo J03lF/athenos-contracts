@@ -25,6 +25,7 @@ pub mod legal;
 pub mod limits;
 pub mod listing;
 pub mod mail;
+pub mod notices;
 pub mod notifications;
 pub mod overrides;
 pub mod patch;
