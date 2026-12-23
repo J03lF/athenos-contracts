@@ -23,9 +23,10 @@
 //! **Validity.** A key that is unknown, revoked, expired, of a workspace
 //! whose switch (`WorkspaceSettings::access_keys_enabled`, off at first) is
 //! off, of a person who is no member there any more or a guest, whose
-//! account is not active, or made before their password last changed is
+//! account is deactivated, or made before their password last changed is
 //! `401`, from the next request on. Signing out everywhere deletes the
-//! person's keys.
+//! person's keys. A sign-in locked for a while after wrong passwords ends
+//! no key, as it ends no session.
 //!
 //! **Making one.** Members and higher, with the switch on and with the
 //! current password (`401` [`crate::account::ACCOUNT_WRONG_PASSWORD_CODE`]

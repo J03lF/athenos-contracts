@@ -22,9 +22,10 @@
 //! **Validity.** Unknown, replaced, switched off by its person or by the
 //! workspace (`WorkspaceSettings::calendar_feed_enabled`, off at first), of
 //! a person who is no member there any more or a guest, whose account is
-//! not active, or made before their password last changed: one and the same
-//! `404`, from the next request on. Signing out everywhere deletes the
-//! person's links.
+//! deactivated, or made before their password last changed: one and the same
+//! `404`, from the next request on. A sign-in locked for a while after wrong
+//! passwords ends no link, as it ends no session. Signing out everywhere
+//! deletes the person's links.
 //!
 //! **Making one** is for members and higher, with the switch on and with
 //! the current password (`401`
