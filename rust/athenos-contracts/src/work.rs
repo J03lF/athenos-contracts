@@ -209,12 +209,22 @@ pub struct ListTicketsQuery {
     /// Label ids: tickets carrying any of them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
-    /// Only the direct subtasks of this ticket (an epic's children).
+    /// Project ids: only the tickets of these, among the ones the reader
+    /// sees at the place asked for (never beyond it). A project named here
+    /// counts when it is archived too, as `project_id` does; an id the
+    /// reader does not reach, or that is gone, narrows to nothing and is
+    /// not told apart (DND-10).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub projects: Option<String>,
+    /// Ticket ids: only the direct subtasks of these (an epic's children).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parent: Option<String>,
-    /// A sprint id, or `none` (in no sprint).
+    /// Sprint ids, `none` (in no sprint), or both.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sprint: Option<String>,
+    /// Release (milestone) ids, `none` (in no release), or both (DND-10).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub milestone: Option<String>,
     /// Effective due date before this instant (RFC 3339, exclusive).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub due_before: Option<String>,
@@ -232,6 +242,14 @@ pub struct ListTicketsQuery {
     /// Changed at or after this instant (RFC 3339).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub updated_since: Option<String>,
+    /// Created at or after this instant (RFC 3339; DND-10).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub created_since: Option<String>,
+    /// Finished at or after this instant (RFC 3339; DND-10): `resolved_at`,
+    /// the rule the dashboard counts the week's finished tickets by. A
+    /// ticket reopened since has none, so it is not in.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resolved_since: Option<String>,
     /// Text in the key (`WEB-12`), title or description, as a substring;
     /// umlauts and case folded. At most 100 characters.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -283,13 +301,17 @@ impl ListTicketsQuery {
             || self.priority.is_some()
             || self.ticket_type.is_some()
             || self.label.is_some()
+            || self.projects.is_some()
             || self.parent.is_some()
             || self.sprint.is_some()
+            || self.milestone.is_some()
             || self.due_before.is_some()
             || self.due_after.is_some()
             || self.no_due.is_some()
             || self.own_due.is_some()
             || self.updated_since.is_some()
+            || self.created_since.is_some()
+            || self.resolved_since.is_some()
             || self.q.is_some()
             || self.sort.is_some()
             || self.order.is_some()
@@ -2477,6 +2499,27 @@ pub struct FlowMetricsResponse {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn a_ticket_list_is_paged_by_every_filter_and_by_no_scope() {
+        let paged = |query: serde_json::Value| {
+            serde_json::from_value::<ListTicketsQuery>(query)
+                .expect("a list query")
+                .is_paged()
+        };
+        assert!(!paged(json!({})));
+        assert!(!paged(json!({ "project_id": "p", "workspace_id": "w" })));
+        for name in [
+            "projects",
+            "parent",
+            "sprint",
+            "milestone",
+            "created_since",
+            "resolved_since",
+        ] {
+            assert!(paged(json!({ name: "x" })), "{name} asks for a page");
+        }
+    }
 
     #[test]
     fn project_picture_url_has_the_form_the_core_writes() {

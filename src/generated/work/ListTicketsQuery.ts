@@ -51,13 +51,25 @@ type?: string,
  */
 label?: string, 
 /**
- * Only the direct subtasks of this ticket (an epic's children).
+ * Project ids: only the tickets of these, among the ones the reader
+ * sees at the place asked for (never beyond it). A project named here
+ * counts when it is archived too, as `project_id` does; an id the
+ * reader does not reach, or that is gone, narrows to nothing and is
+ * not told apart (DND-10).
+ */
+projects?: string, 
+/**
+ * Ticket ids: only the direct subtasks of these (an epic's children).
  */
 parent?: string, 
 /**
- * A sprint id, or `none` (in no sprint).
+ * Sprint ids, `none` (in no sprint), or both.
  */
 sprint?: string, 
+/**
+ * Release (milestone) ids, `none` (in no release), or both (DND-10).
+ */
+milestone?: string, 
 /**
  * Effective due date before this instant (RFC 3339, exclusive).
  */
@@ -80,6 +92,16 @@ own_due?: boolean,
  * Changed at or after this instant (RFC 3339).
  */
 updated_since?: string, 
+/**
+ * Created at or after this instant (RFC 3339; DND-10).
+ */
+created_since?: string, 
+/**
+ * Finished at or after this instant (RFC 3339; DND-10): `resolved_at`,
+ * the rule the dashboard counts the week's finished tickets by. A
+ * ticket reopened since has none, so it is not in.
+ */
+resolved_since?: string, 
 /**
  * Text in the key (`WEB-12`), title or description, as a substring;
  * umlauts and case folded. At most 100 characters.
