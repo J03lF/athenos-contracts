@@ -2253,6 +2253,17 @@ pub struct BurndownPointResponse {
     pub remaining: Option<i64>,
     /// The straight line from the sprint's scope to zero.
     pub ideal: f64,
+    /// Tickets still open at the end of the day, for a sprint whose tickets
+    /// carry no points (PLAN-15); `null` as the points are, absent from an
+    /// older core.
+    #[serde(default)]
+    #[ts(optional = nullable)]
+    pub remaining_tickets: Option<i64>,
+    /// The straight line from the sprint's tickets to zero; absent from an
+    /// older core.
+    #[serde(default)]
+    #[ts(optional = nullable)]
+    pub ideal_tickets: Option<f64>,
 }
 
 /// One completed sprint, for velocity.
@@ -2265,6 +2276,15 @@ pub struct VelocityEntryResponse {
     /// before that was recorded, when it closed; `null` if neither was.
     pub committed: Option<i64>,
     pub completed: i64,
+    /// Tickets in the sprint, read as `committed` is (PLAN-15); absent from
+    /// an older core.
+    #[serde(default)]
+    #[ts(optional = nullable)]
+    pub committed_tickets: Option<i64>,
+    /// Tickets done in the sprint; absent from an older core.
+    #[serde(default)]
+    #[ts(optional = nullable)]
+    pub completed_tickets: Option<i64>,
 }
 
 /// One day of the project's flow.
@@ -2801,6 +2821,39 @@ mod tests {
         wire.as_object_mut().expect("object").remove("scope");
         let older: ProjectReportResponse = serde_json::from_value(wire).expect("older report");
         assert_eq!(older.scope, None);
+    }
+
+    /// PLAN-15: the burndown and the velocity count tickets beside the
+    /// points; what an older core sends still parses.
+    #[test]
+    fn a_report_counts_tickets_beside_the_points() {
+        let day = json!({
+            "date": "2026-12-18", "remaining": 0, "ideal": 0.0,
+            "remaining_tickets": 2, "ideal_tickets": 1.5
+        });
+        let read: BurndownPointResponse = serde_json::from_value(day.clone()).expect("day");
+        assert_eq!(read.remaining_tickets, Some(2));
+        assert_eq!(serde_json::to_value(&read).expect("serialise"), day);
+        let older: BurndownPointResponse =
+            serde_json::from_value(json!({ "date": "2026-12-18", "remaining": 0, "ideal": 0.0 }))
+                .expect("older day");
+        assert_eq!((older.remaining_tickets, older.ideal_tickets), (None, None));
+
+        let sprint = json!({
+            "sprint_id": "s", "name": "Sprint 7", "committed": 0, "completed": 0,
+            "committed_tickets": 3, "completed_tickets": 1
+        });
+        let read: VelocityEntryResponse = serde_json::from_value(sprint.clone()).expect("sprint");
+        assert_eq!(read.completed_tickets, Some(1));
+        assert_eq!(serde_json::to_value(&read).expect("serialise"), sprint);
+        let older: VelocityEntryResponse = serde_json::from_value(
+            json!({ "sprint_id": "s", "name": "Sprint 7", "committed": null, "completed": 8 }),
+        )
+        .expect("older sprint");
+        assert_eq!(
+            (older.committed_tickets, older.completed_tickets),
+            (None, None)
+        );
     }
 
     #[test]

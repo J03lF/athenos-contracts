@@ -8,4 +8,13 @@ export type VelocityEntryResponse = { sprint_id: string, name: string,
  * Points in the sprint when it started (PLAN-1); for a sprint started
  * before that was recorded, when it closed; `null` if neither was.
  */
-committed: number | null, completed: number, };
+committed: number | null, completed: number, 
+/**
+ * Tickets in the sprint, read as `committed` is (PLAN-15); absent from
+ * an older core.
+ */
+committed_tickets?: number | null, 
+/**
+ * Tickets done in the sprint; absent from an older core.
+ */
+completed_tickets?: number | null, };

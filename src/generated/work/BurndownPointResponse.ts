@@ -15,4 +15,15 @@ remaining: number | null,
 /**
  * The straight line from the sprint's scope to zero.
  */
-ideal: number, };
+ideal: number, 
+/**
+ * Tickets still open at the end of the day, for a sprint whose tickets
+ * carry no points (PLAN-15); `null` as the points are, absent from an
+ * older core.
+ */
+remaining_tickets?: number | null, 
+/**
+ * The straight line from the sprint's tickets to zero; absent from an
+ * older core.
+ */
+ideal_tickets?: number | null, };
