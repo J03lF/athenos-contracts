@@ -2,6 +2,7 @@
 //!
 //! Shared DTOs that backend services and clients agree on.
 
+pub mod access_keys;
 pub mod account;
 pub mod activity;
 pub mod admin;

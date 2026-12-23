@@ -301,24 +301,49 @@ pub mod redact {
         }
     }
 
+    /// What an access key begins with (CMP-18,
+    /// `athenos_contracts::access_keys::ACCESS_KEY_PREFIX`).
+    const ACCESS_KEY: &str = "athk_";
+
     /// Free text as it may be logged (an error message, a body excerpt):
     /// every `/invite/<token>` in it becomes `/invite/<redacted>`, the token
     /// being whatever follows up to the next `/`, `?`, `#`, quote, bracket,
     /// comma, semicolon or whitespace. For texts that quote a URL — the
-    /// host's client error names its target (3.8a, N1).
+    /// host's client error names its target (3.8a, N1). An access key
+    /// (CMP-18) becomes `athk_<redacted>` wherever it stands.
     pub fn text(text: &str) -> std::borrow::Cow<'_, str> {
-        const MARK: &str = "/invite/";
         let ends = |c: char| {
             matches!(
                 c,
                 '/' | '?' | '#' | '"' | '\'' | ')' | ']' | '>' | ',' | ';'
             ) || c.is_whitespace()
         };
+        match mask_after(text, "/invite/", ends) {
+            std::borrow::Cow::Borrowed(text) => access_keys(text),
+            std::borrow::Cow::Owned(text) => match access_keys(&text) {
+                std::borrow::Cow::Owned(masked) => std::borrow::Cow::Owned(masked),
+                std::borrow::Cow::Borrowed(_) => std::borrow::Cow::Owned(text),
+            },
+        }
+    }
+
+    /// Every access key in `text` as `athk_<redacted>`.
+    fn access_keys(text: &str) -> std::borrow::Cow<'_, str> {
+        mask_after(text, ACCESS_KEY, |c| !c.is_ascii_alphanumeric())
+    }
+
+    /// What follows each `mark` up to the first character that `ends` it,
+    /// as `<redacted>`.
+    fn mask_after<'a>(
+        text: &'a str,
+        mark: &str,
+        ends: impl Fn(char) -> bool + Copy,
+    ) -> std::borrow::Cow<'a, str> {
         let mut out = String::new();
         let mut rest = text;
         let mut changed = false;
-        while let Some(at) = rest.find(MARK) {
-            let (before, after) = rest.split_at(at + MARK.len());
+        while let Some(at) = rest.find(mark) {
+            let (before, after) = rest.split_at(at + mark.len());
             let len = after.find(ends).unwrap_or(after.len());
             out.push_str(before);
             if len > 0 {
@@ -338,19 +363,26 @@ pub mod redact {
     /// link (`/invite/<token>`, `/api/v1/invite/<token>/join`) becomes
     /// `<redacted>` (step 3.8a). The token is the whole credential of a
     /// link invite; the access logs, the `http` span and the refusal logs
-    /// all print paths, so every one of them goes through here.
+    /// all print paths, so every one of them goes through here. An access
+    /// key someone put into an address is masked as in [`text`].
     pub fn path(path: &str) -> std::borrow::Cow<'_, str> {
         let segments: Vec<&str> = path.split('/').collect();
         let secret =
             |idx: usize| idx > 0 && segments[idx - 1] == "invite" && !segments[idx].is_empty();
         if !(0..segments.len()).any(secret) {
-            return std::borrow::Cow::Borrowed(path);
+            return access_keys(path);
         }
         std::borrow::Cow::Owned(
             segments
                 .iter()
                 .enumerate()
-                .map(|(idx, segment)| if secret(idx) { REDACTED } else { segment })
+                .map(|(idx, segment)| {
+                    if secret(idx) {
+                        std::borrow::Cow::Borrowed(REDACTED)
+                    } else {
+                        access_keys(segment)
+                    }
+                })
                 .collect::<Vec<_>>()
                 .join("/"),
         )
@@ -477,5 +509,29 @@ mod tests {
                 "{path} must stay as it is"
             );
         }
+    }
+    #[test]
+    fn an_access_key_is_masked_wherever_it_stands() {
+        let key = "athk_AbCdEfGh0123456789AbCdEfGh0123456789abcd";
+        let text = format!("bearer {key} refused; /work/{key}?q={key} and /invite/{key}/join");
+        let masked = redact::text(&text);
+        assert!(!masked.contains("AbCdEf"), "{masked}");
+        assert_eq!(
+            masked,
+            "bearer athk_<redacted> refused; /work/athk_<redacted>?q=athk_<redacted> \
+             and /invite/<redacted>/join"
+        );
+        assert_eq!(
+            redact::path(&format!("/user/access-keys/{key}")),
+            "/user/access-keys/athk_<redacted>"
+        );
+        assert_eq!(
+            redact::path(&format!("/invite/{key}/{key}")),
+            "/invite/<redacted>/athk_<redacted>"
+        );
+        assert_eq!(
+            redact::text("the prefix athk_ alone"),
+            "the prefix athk_ alone"
+        );
     }
 }

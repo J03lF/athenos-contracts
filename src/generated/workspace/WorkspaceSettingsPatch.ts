@@ -20,4 +20,8 @@ status_labels?: StatusLabels | null,
  * Replaces all thresholds at once (each in its bounds, 400 otherwise);
  * `null` = the defaults.
  */
-project_health?: ProjectHealthRules | null, };
+project_health?: ProjectHealthRules | null, 
+/**
+ * Access keys for scripts (CMP-18); `null` = off.
+ */
+access_keys_enabled?: boolean | null, };

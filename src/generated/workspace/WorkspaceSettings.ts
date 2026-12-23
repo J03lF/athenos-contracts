@@ -69,4 +69,10 @@ status_labels: StatusLabels | null,
  * The thresholds of the projects' automatic health (W9-H); `null` =
  * `PROJECT_HEALTH_DEFAULT_RULES`.
  */
-project_health: ProjectHealthRules | null, };
+project_health: ProjectHealthRules | null, 
+/**
+ * Whether members may use access keys for scripts here (CMP-18).
+ * `null` = **off**. Off closes every key of the workspace at once; on
+ * again, those not revoked work again (`access_keys`).
+ */
+access_keys_enabled: boolean | null, };

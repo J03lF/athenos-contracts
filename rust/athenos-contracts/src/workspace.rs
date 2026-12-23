@@ -154,6 +154,11 @@ pub struct WorkspaceSettings {
     /// `PROJECT_HEALTH_DEFAULT_RULES`.
     #[serde(default)]
     pub project_health: Option<ProjectHealthRules>,
+    /// Whether members may use access keys for scripts here (CMP-18).
+    /// `null` = **off**. Off closes every key of the workspace at once; on
+    /// again, those not revoked work again (`access_keys`).
+    #[serde(default)]
+    pub access_keys_enabled: Option<bool>,
 }
 
 /// The longest status display name, in characters.
@@ -231,6 +236,10 @@ pub struct WorkspaceSettingsPatch {
     #[serde(default, skip_serializing_if = "Patch::is_absent")]
     #[schema(value_type = Option<ProjectHealthRules>)]
     pub project_health: Patch<ProjectHealthRules>,
+    /// Access keys for scripts (CMP-18); `null` = off.
+    #[serde(default, skip_serializing_if = "Patch::is_absent")]
+    #[schema(value_type = Option<bool>)]
+    pub access_keys_enabled: Patch<bool>,
 }
 
 /// `PATCH /workspaces/:id`: owners and admins (403 otherwise). An absent

@@ -28,12 +28,12 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use athenos_contracts::{
-    account, activity, admin, athenos_ai, attachments, auth, boot, calendar, code_links, common,
-    dashboard, data_transfer, docs, edit, favorites, field_assignments, field_definitions,
-    guest_access, integrations, legal, limits, listing, mail, notices, notifications, overrides,
-    policy, project_stats, queues, release_notes, request_forms, roadmap, roles, search,
-    shared_views, status_rules, teams, ticket_changes, ticket_check, ticket_types, timer, user,
-    work, workflow, workspace,
+    access_keys, account, activity, admin, athenos_ai, attachments, auth, boot, calendar,
+    code_links, common, dashboard, data_transfer, docs, edit, favorites, field_assignments,
+    field_definitions, guest_access, integrations, legal, limits, listing, mail, notices,
+    notifications, overrides, policy, project_stats, queues, release_notes, request_forms, roadmap,
+    roles, search, shared_views, status_rules, teams, ticket_changes, ticket_check, ticket_types,
+    timer, user, work, workflow, workspace,
 };
 use ts_rs::{Config, TS};
 
@@ -462,6 +462,15 @@ fn render(out: &Path) {
         favorites::FavoriteListResponse,
         favorites::CreateFavoriteRequest,
         favorites::ReorderFavoritesRequest,
+        // access keys for scripts (CMP-18)
+        access_keys::AccessKeyScope,
+        access_keys::AccessKeyState,
+        access_keys::AccessKeyResponse,
+        access_keys::AccessKeyListResponse,
+        access_keys::CreateAccessKeyRequest,
+        access_keys::AccessKeyCreatedResponse,
+        access_keys::AccessKeyRevokedResponse,
+        access_keys::AccessKeyIdentityResponse,
         // code connections and a ticket's development links (G-021)
         code_links::CodeProvider,
         code_links::CodeHookEvent,
