@@ -34,6 +34,7 @@ pub mod policy;
 pub mod project_stats;
 pub mod queues;
 pub mod release_notes;
+pub mod request_forms;
 pub mod roadmap;
 pub mod roles;
 pub mod search;

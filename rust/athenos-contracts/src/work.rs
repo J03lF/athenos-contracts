@@ -31,6 +31,7 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 use crate::edit::{SetOps, TextHash};
+use crate::request_forms::CommentVisibility;
 use crate::Patch;
 
 // ============================================================
@@ -1636,6 +1637,16 @@ pub struct TicketCommentResponse {
     pub created_at: String,
     /// RFC 3339; when the author last changed the text, `null` if never.
     pub edited_at: Option<String>,
+    /// `customer` when the customer reads it on their status page (CMP-7);
+    /// absent for every other comment, which is `internal`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub visibility: Option<CommentVisibility>,
+    /// `true` when the customer wrote it on their status page (CMP-7):
+    /// `author_id` is then no person. Absent otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub from_customer: Option<bool>,
 }
 
 /// `POST /work/tickets/:id/comments` and
@@ -1645,6 +1656,13 @@ pub struct TicketCommentResponse {
 #[ts(export_to = "work/")]
 pub struct AddTicketCommentRequest {
     pub body: String,
+    /// Who reads it beside the project (CMP-7), `internal` when absent.
+    /// `customer` only on a customer request (`400`, `details.reason`
+    /// `not_a_customer_request`) and with `ticket.edit` (`403`). A `PATCH`
+    /// with it is `422` `ATH-COMMENT-001`: a comment never changes sides.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub visibility: Option<CommentVisibility>,
 }
 
 // ============================================================
@@ -2508,6 +2526,8 @@ mod tests {
                 body: "Hi".into(),
                 created_at: "2026-10-29T00:00:00Z".into(),
                 edited_at: None,
+                visibility: None,
+                from_customer: None,
             }],
             meta: crate::listing::PageMeta {
                 next_cursor: Some("1_0".into()),
@@ -2586,6 +2606,8 @@ mod tests {
             body: "Hi".into(),
             created_at: "2026-10-29T00:00:00Z".into(),
             edited_at: None,
+            visibility: None,
+            from_customer: None,
         };
         let plain = serde_json::to_value(&comment).unwrap();
         assert!(plain.get("author_deleted").is_none());
@@ -2594,6 +2616,41 @@ mod tests {
         assert_eq!(deleted["author_deleted"], serde_json::json!(true));
         let back: TicketCommentResponse = serde_json::from_value(plain).unwrap();
         assert_eq!(back.author_deleted, None);
+    }
+
+    #[test]
+    fn a_comment_says_who_reads_it_only_when_a_customer_does() {
+        let mut comment = TicketCommentResponse {
+            id: "c".into(),
+            ticket_id: "t".into(),
+            author_id: "u".into(),
+            author_deleted: None,
+            body: "Hi".into(),
+            created_at: "2026-10-29T00:00:00Z".into(),
+            edited_at: None,
+            visibility: None,
+            from_customer: None,
+        };
+        let plain = serde_json::to_value(&comment).unwrap();
+        assert!(plain.get("visibility").is_none());
+        assert!(plain.get("from_customer").is_none());
+        comment.visibility = Some(CommentVisibility::Customer);
+        comment.from_customer = Some(true);
+        let seen = serde_json::to_value(&comment).unwrap();
+        assert_eq!(seen["visibility"], json!("customer"));
+        assert_eq!(seen["from_customer"], json!(true));
+        // A request without it reads as before and is sent as before.
+        let request: AddTicketCommentRequest =
+            serde_json::from_value(json!({ "body": "Hi" })).unwrap();
+        assert_eq!(request.visibility, None);
+        assert_eq!(
+            serde_json::to_value(&request).unwrap(),
+            json!({ "body": "Hi" })
+        );
+        assert!(serde_json::from_value::<AddTicketCommentRequest>(
+            json!({ "body": "Hi", "visibility": "public" })
+        )
+        .is_err());
     }
 
     #[test]
