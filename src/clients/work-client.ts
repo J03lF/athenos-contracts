@@ -123,6 +123,7 @@ export class WorkApiClient {
    * The projects at a glance (B2, W7-P): per project the tickets per status
    * category, points, people with open work, overdue/due-soon and the last
    * change. `workspace_id` for a workspace's projects, `project_id` for one.
+   * `time_zone`: the reader's, whose days the due dates are judged by.
    */
   projectStats(
     query: ProjectStatsQuery = {},
@@ -131,6 +132,7 @@ export class WorkApiClient {
     const params = new URLSearchParams();
     if (query.workspace_id) params.set('workspace_id', query.workspace_id);
     if (query.project_id) params.set('project_id', query.project_id);
+    if (query.time_zone) params.set('time_zone', query.time_zone);
     const qs = params.toString() ? `?${params.toString()}` : '';
     return this.http
       .get<ApiEnvelope<ProjectStatsResponse>>(`/work/projects/stats${qs}`, {
