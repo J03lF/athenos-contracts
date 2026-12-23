@@ -1645,6 +1645,19 @@ pub struct CapabilitiesRole {
     pub system_key: Option<WorkspaceMemberRole>,
 }
 
+/// What a guest of chosen projects may do in one of them (CMP-2). Only what
+/// is allowed is named; an archived project's is what stays open there.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema, TS)]
+#[ts(export_to = "policy/")]
+pub struct ProjectCapabilities {
+    pub project_id: String,
+    /// Allowed on anything in the project (`CapabilitiesResponse.actions`).
+    pub actions: Vec<Action>,
+    /// Contextual ones, allowed on the caller's own there
+    /// (`CapabilitiesResponse.on_own`).
+    pub on_own: Vec<Action>,
+}
+
 /// `GET /work/workspaces/:workspace_id/capabilities`: the caller's verdict
 /// on every action in one workspace, in `{ "data": … }`.
 ///
@@ -1703,6 +1716,15 @@ pub struct CapabilitiesResponse {
     /// platform goes (`athenos_ai`). Not a policy rule: the core fills it in
     /// from the platform's visibility and the workspace's beta enrollment.
     pub athenos_ai: AthenosAiAvailability,
+    /// Only for a guest of chosen projects (CMP-2) and only in the answer
+    /// for the workspace: those projects, by id. Nothing of the workspace
+    /// itself is theirs then: of `actions` and `on_own` above only the
+    /// platform's and leaving are `true`, `permissions` is empty, and what
+    /// they may do in a project stands here (or, in full, in the answer for
+    /// `?project_id=`). Empty when none is left. Absent for everybody else.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub projects: Option<Vec<ProjectCapabilities>>,
 }
 
 /// The capabilities of a member; `None` for a non-member (the endpoint
@@ -1745,6 +1767,7 @@ pub fn capabilities(
         link_invite_max_role: LINK_INVITE_MAX_ROLE,
         policy_revision: POLICY_REVISION,
         athenos_ai: AthenosAiAvailability::HIDDEN,
+        projects: None,
     })
 }
 

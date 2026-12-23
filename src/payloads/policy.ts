@@ -20,6 +20,7 @@ export type { EffectivePermission } from '../generated/policy/EffectivePermissio
 export type { Permission } from '../generated/policy/Permission';
 export type { PermissionGroup } from '../generated/policy/PermissionGroup';
 export type { PermissionSource } from '../generated/policy/PermissionSource';
+export type { ProjectCapabilities } from '../generated/policy/ProjectCapabilities';
 export type { RolePreset } from '../generated/policy/RolePreset';
 export {
   GUEST_CEILING,

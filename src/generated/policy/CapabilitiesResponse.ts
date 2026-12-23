@@ -5,6 +5,7 @@ import type { Action } from "./Action";
 import type { CapabilitiesRole } from "./CapabilitiesRole";
 import type { OverridePlace } from "./OverridePlace";
 import type { Permission } from "./Permission";
+import type { ProjectCapabilities } from "./ProjectCapabilities";
 import type { Standing } from "./Standing";
 
 /**
@@ -86,4 +87,13 @@ policy_revision: number,
  * platform goes (`athenos_ai`). Not a policy rule: the core fills it in
  * from the platform's visibility and the workspace's beta enrollment.
  */
-athenos_ai: AthenosAiAvailability, };
+athenos_ai: AthenosAiAvailability, 
+/**
+ * Only for a guest of chosen projects (CMP-2) and only in the answer
+ * for the workspace: those projects, by id. Nothing of the workspace
+ * itself is theirs then: of `actions` and `on_own` above only the
+ * platform's and leaving are `true`, `permissions` is empty, and what
+ * they may do in a project stands here (or, in full, in the answer for
+ * `?project_id=`). Empty when none is left. Absent for everybody else.
+ */
+projects?: Array<ProjectCapabilities>, };

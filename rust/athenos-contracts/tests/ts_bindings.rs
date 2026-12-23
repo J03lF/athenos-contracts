@@ -502,6 +502,7 @@ fn render(out: &Path) {
         overrides::SetOverrideResponse,
         policy::RolePreset,
         policy::CapabilitiesRole,
+        policy::ProjectCapabilities,
         policy::CapabilitiesResponse,
         // workspace roles (custom roles, phase A)
         roles::WorkspaceRoleResponse,
