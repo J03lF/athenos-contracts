@@ -9,4 +9,11 @@ export type UpdateMilestoneRequest = { title?: string, description?: string | nu
 /**
  * `YYYY-MM-DD`, or `null` to clear.
  */
-due_date?: string | null, status?: MilestoneStatus, };
+due_date?: string | null, status?: MilestoneStatus, 
+/**
+ * The day it was published, `YYYY-MM-DD` (PLAN-14): corrects the day of
+ * a released release, or names it together with `status: released`. A
+ * `400` for an open release and for a day still ahead. Never cleared:
+ * reopening takes it away.
+ */
+released_at?: string, };

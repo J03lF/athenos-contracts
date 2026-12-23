@@ -1961,6 +1961,13 @@ pub struct MilestoneResponse {
     /// `YYYY-MM-DD`, or `null` when no date is set.
     pub due_date: Option<String>,
     pub status: MilestoneStatus,
+    /// The day it was published, `YYYY-MM-DD` (PLAN-14): set once when it is
+    /// released, kept by every later edit, gone when it is reopened. `null`
+    /// while it is open; absent from an older core, whose readers fall back
+    /// to `updated_at`.
+    #[serde(default)]
+    #[ts(optional = nullable)]
+    pub released_at: Option<String>,
     pub created_at: String,
     pub updated_at: String,
     pub progress: MilestoneProgress,
@@ -1996,6 +2003,13 @@ pub struct UpdateMilestoneRequest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional, as = "Option<MilestoneStatus>")]
     pub status: Option<String>,
+    /// The day it was published, `YYYY-MM-DD` (PLAN-14): corrects the day of
+    /// a released release, or names it together with `status: released`. A
+    /// `400` for an open release and for a day still ahead. Never cleared:
+    /// reopening takes it away.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub released_at: Option<String>,
 }
 
 // ============================================================
@@ -2708,6 +2722,35 @@ mod tests {
         assert_eq!(
             serde_json::to_value(LinkRelation::DuplicatedBy).expect("relation"),
             json!("duplicated_by")
+        );
+    }
+
+    /// PLAN-14: a release says the day it was published; an older core leaves
+    /// it out, which reads as not known, and an edit without it says nothing
+    /// about it.
+    #[test]
+    fn a_release_says_the_day_it_was_published() {
+        let mut wire = json!({
+            "id": "m", "project_id": "p", "title": "1.9", "description": null,
+            "due_date": "2026-11-28", "status": "released", "released_at": "2026-11-30",
+            "created_at": "2026-10-01T08:00:00Z", "updated_at": "2026-12-22T09:00:00Z",
+            "progress": { "tickets": 2, "done": 2, "points": 5, "done_points": 5 }
+        });
+        let read: MilestoneResponse = serde_json::from_value(wire.clone()).expect("release");
+        assert_eq!(read.released_at.as_deref(), Some("2026-11-30"));
+        assert_eq!(serde_json::to_value(&read).expect("serialise"), wire);
+        wire.as_object_mut().expect("object").remove("released_at");
+        let older: MilestoneResponse = serde_json::from_value(wire).expect("older release");
+        assert_eq!(older.released_at, None);
+
+        let edit: UpdateMilestoneRequest =
+            serde_json::from_value(json!({ "released_at": "2026-11-29" })).expect("edit");
+        assert_eq!(edit.released_at.as_deref(), Some("2026-11-29"));
+        let other: UpdateMilestoneRequest =
+            serde_json::from_value(json!({ "title": "1.9.0" })).expect("edit");
+        assert_eq!(
+            serde_json::to_value(&other).expect("serialise"),
+            json!({ "title": "1.9.0" })
         );
     }
 

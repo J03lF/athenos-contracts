@@ -9,4 +9,11 @@ export type MilestoneResponse = { id: string, project_id: string, title: string,
 /**
  * `YYYY-MM-DD`, or `null` when no date is set.
  */
-due_date: string | null, status: MilestoneStatus, created_at: string, updated_at: string, progress: MilestoneProgress, };
+due_date: string | null, status: MilestoneStatus, 
+/**
+ * The day it was published, `YYYY-MM-DD` (PLAN-14): set once when it is
+ * released, kept by every later edit, gone when it is reopened. `null`
+ * while it is open; absent from an older core, whose readers fall back
+ * to `updated_at`.
+ */
+released_at?: string | null, created_at: string, updated_at: string, progress: MilestoneProgress, };
