@@ -2,18 +2,26 @@
 
 /**
  * The dates of a project's open tickets, by their effective due date.
+ *
+ * Judged by calendar days, as every list and every other count of the
+ * product does (PLAN-4): a ticket due today is due, not overdue, until the
+ * day is over in the reader's zone ([`ProjectStatsQuery::time_zone`]). A
+ * date at UTC midnight or noon (what the date pickers write, a sprint's
+ * end) names that day everywhere; any other instant falls on the day it
+ * is in the reader's zone.
  */
 export type DueCounts = { 
 /**
- * Open, effective due date already past.
+ * Open, the effective due day is before today.
  */
 overdue: number, 
 /**
- * Open, due within the next [`PROJECT_STATS_DUE_SOON_DAYS`] days.
+ * Open, due today or on one of the days after it,
+ * [`PROJECT_STATS_DUE_SOON_DAYS`] days in all.
  */
 due_soon: number, 
 /**
- * RFC 3339: the earliest effective due date still ahead of an open
- * ticket; `null` when none.
+ * RFC 3339: the earliest effective due date of an open ticket that is
+ * not overdue (today's too); `null` when none.
  */
 next_due_at: string | null, };

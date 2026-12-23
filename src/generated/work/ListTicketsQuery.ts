@@ -103,6 +103,17 @@ created_since?: string,
  */
 resolved_since?: string, 
 /**
+ * `true`: only tickets that do not move (PLAN-4): their status means
+ * `blocked`, or at least one ticket they wait for is still open (the
+ * ticket's own `open_blocker_count` is not 0). Says nothing about
+ * finished tickets; `category` leaves those out.
+ */
+blocked?: boolean, 
+/**
+ * `true`: only tickets without story points (PLAN-4).
+ */
+unestimated?: boolean, 
+/**
  * Text in the key (`WEB-12`), title or description, as a substring;
  * umlauts and case folded. At most 100 characters.
  */

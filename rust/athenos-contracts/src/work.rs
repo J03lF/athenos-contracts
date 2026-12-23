@@ -250,6 +250,15 @@ pub struct ListTicketsQuery {
     /// ticket reopened since has none, so it is not in.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub resolved_since: Option<String>,
+    /// `true`: only tickets that do not move (PLAN-4): their status means
+    /// `blocked`, or at least one ticket they wait for is still open (the
+    /// ticket's own `open_blocker_count` is not 0). Says nothing about
+    /// finished tickets; `category` leaves those out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub blocked: Option<bool>,
+    /// `true`: only tickets without story points (PLAN-4).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unestimated: Option<bool>,
     /// Text in the key (`WEB-12`), title or description, as a substring;
     /// umlauts and case folded. At most 100 characters.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -312,6 +321,8 @@ impl ListTicketsQuery {
             || self.updated_since.is_some()
             || self.created_since.is_some()
             || self.resolved_since.is_some()
+            || self.blocked.is_some()
+            || self.unestimated.is_some()
             || self.q.is_some()
             || self.sort.is_some()
             || self.order.is_some()
@@ -2518,6 +2529,9 @@ mod tests {
             "resolved_since",
         ] {
             assert!(paged(json!({ name: "x" })), "{name} asks for a page");
+        }
+        for name in ["blocked", "unestimated"] {
+            assert!(paged(json!({ name: true })), "{name} asks for a page");
         }
     }
 

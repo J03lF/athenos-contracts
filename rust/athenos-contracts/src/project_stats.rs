@@ -32,7 +32,7 @@ use crate::work::{ProjectHealth, ProjectHealthMode};
 /// The most people one project's stats name (largest open load first).
 pub const PROJECT_STATS_MAX_PEOPLE: usize = 8;
 
-/// Days ahead that count as "due soon".
+/// Days that count as "due soon", today the first of them.
 pub const PROJECT_STATS_DUE_SOON_DAYS: i64 = 7;
 
 /// Days back that count as "recent" (`changed_recently`, `done_recently`).
@@ -48,6 +48,11 @@ pub struct ProjectStatsQuery {
     /// Only this project.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub project_id: Option<String>,
+    /// The reader's IANA time zone (`Europe/Zurich`), whose calendar days
+    /// `due` is judged by (see [`DueCounts`]; PLAN-4). Absent, or a name the
+    /// server does not know: UTC's days.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub time_zone: Option<String>,
 }
 
 /// Tickets per status category (W4-F).
@@ -86,15 +91,23 @@ pub struct ProjectPerson {
 }
 
 /// The dates of a project's open tickets, by their effective due date.
+///
+/// Judged by calendar days, as every list and every other count of the
+/// product does (PLAN-4): a ticket due today is due, not overdue, until the
+/// day is over in the reader's zone ([`ProjectStatsQuery::time_zone`]). A
+/// date at UTC midnight or noon (what the date pickers write, a sprint's
+/// end) names that day everywhere; any other instant falls on the day it
+/// is in the reader's zone.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema, TS)]
 #[ts(export_to = "work/")]
 pub struct DueCounts {
-    /// Open, effective due date already past.
+    /// Open, the effective due day is before today.
     pub overdue: u64,
-    /// Open, due within the next [`PROJECT_STATS_DUE_SOON_DAYS`] days.
+    /// Open, due today or on one of the days after it,
+    /// [`PROJECT_STATS_DUE_SOON_DAYS`] days in all.
     pub due_soon: u64,
-    /// RFC 3339: the earliest effective due date still ahead of an open
-    /// ticket; `null` when none.
+    /// RFC 3339: the earliest effective due date of an open ticket that is
+    /// not overdue (today's too); `null` when none.
     pub next_due_at: Option<String>,
 }
 

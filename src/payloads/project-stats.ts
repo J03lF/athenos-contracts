@@ -24,7 +24,7 @@ export {
 
 /** The most people one project's stats name. */
 export const PROJECT_STATS_MAX_PEOPLE = 8;
-/** Days ahead that count as "due soon". */
+/** Days that count as "due soon", today the first of them. */
 export const PROJECT_STATS_DUE_SOON_DAYS = 7;
 /** Days back that count as "recent". */
 export const PROJECT_STATS_RECENT_DAYS = 7;
