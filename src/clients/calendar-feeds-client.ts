@@ -25,7 +25,10 @@ function of(workspaceId: string): string {
 export class CalendarFeedsApiClient {
   constructor(private readonly http: AthenosHttpClient) {}
 
-  /** The caller's link there, `feed: null` when there is none. */
+  /**
+   * The caller's link there, `feed: null` when there is none; `elsewhere`
+   * holds those in their other workspaces.
+   */
   status(workspaceId: string): Promise<CalendarFeedStatusResponse> {
     return this.http.get<ApiEnvelope<CalendarFeedStatusResponse>>(of(workspaceId)).then(unwrap);
   }

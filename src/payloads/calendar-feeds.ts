@@ -22,6 +22,7 @@
 export const CALENDAR_FEED_OFF_REASON = 'calendar_feed_off';
 
 export type { CalendarFeedCreatedResponse } from '../generated/calendar_feeds/CalendarFeedCreatedResponse';
+export type { CalendarFeedElsewhere } from '../generated/calendar_feeds/CalendarFeedElsewhere';
 export type { CalendarFeedRemovedResponse } from '../generated/calendar_feeds/CalendarFeedRemovedResponse';
 export type { CalendarFeedResponse } from '../generated/calendar_feeds/CalendarFeedResponse';
 export type { CalendarFeedState } from '../generated/calendar_feeds/CalendarFeedState';

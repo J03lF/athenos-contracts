@@ -98,12 +98,25 @@ pub struct CalendarFeedResponse {
     pub last_read_at: Option<String>,
 }
 
+/// A link of the caller's in another workspace.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, ToSchema, TS)]
+#[ts(export_to = "calendar_feeds/")]
+pub struct CalendarFeedElsewhere {
+    pub workspace_name: String,
+    pub feed: CalendarFeedResponse,
+}
+
 /// `GET /user/calendar-feed?workspace_id=`: the caller's link there, `null`
 /// when there is none.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, ToSchema, TS)]
 #[ts(export_to = "calendar_feeds/")]
 pub struct CalendarFeedStatusResponse {
     pub feed: Option<CalendarFeedResponse>,
+    /// Their links in the other workspaces, by the workspace's name: a link
+    /// is a secret that opens something, so all of them are to be seen, and
+    /// to be removed, in one place.
+    #[serde(default)]
+    pub elsewhere: Vec<CalendarFeedElsewhere>,
 }
 
 /// `POST /user/calendar-feed`: a new link for one workspace, made with the

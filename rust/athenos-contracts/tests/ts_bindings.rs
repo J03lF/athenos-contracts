@@ -474,6 +474,7 @@ fn render(out: &Path) {
         // a person's calendar link (CMP-19)
         calendar_feeds::CalendarFeedState,
         calendar_feeds::CalendarFeedResponse,
+        calendar_feeds::CalendarFeedElsewhere,
         calendar_feeds::CalendarFeedStatusResponse,
         calendar_feeds::CreateCalendarFeedRequest,
         calendar_feeds::CalendarFeedCreatedResponse,
