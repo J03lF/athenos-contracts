@@ -25,4 +25,10 @@ cursor: string,
  * More changes than [`TICKET_CHANGES_MAX`] were waiting: ask again
  * at once with `cursor`.
  */
-more: boolean, };
+more: boolean, 
+/**
+ * Absent: the whole workspace. Otherwise an opaque checksum of the
+ * projects the asking guest reaches (CMP-2); another value means
+ * another selection.
+ */
+reach?: string, };

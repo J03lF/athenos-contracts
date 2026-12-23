@@ -51,6 +51,16 @@
 //! shows that ticket reads its comments and activity again, as itself, by
 //! the ordinary routes, which judge its rights; any other client ignores
 //! it. A thread change may come twice too, and reading again is harmless.
+//!
+//! **Not everyone reaches the whole workspace (CMP-2).** A project guest
+//! gets the changes of their chosen projects only, and `reach` of the
+//! answer tells one selection from another. One poller may therefore serve
+//! only watchers of the same workspace *and* the same `reach`: an answer
+//! with another `reach` than the channel's belongs to nobody on it. A
+//! gateway that keeps to this says so with `scoped=true`; without it the
+//! core refuses a project guest (`403`), so a gateway from before never
+//! hands their answer to members or the members' to them. Members get the
+//! same answer either way, without a `reach`.
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -84,6 +94,10 @@ pub struct TicketChangesQuery {
     /// `cursor` of the answer before; absent: start watching now.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub since: Option<String>,
+    /// The caller keeps answers of different `reach` apart (CMP-2). Without
+    /// `true` a project guest is refused.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scoped: Option<bool>,
 }
 
 /// One ticket that changed.
@@ -138,6 +152,12 @@ pub struct TicketChangesResponse {
     /// More changes than [`TICKET_CHANGES_MAX`] were waiting: ask again
     /// at once with `cursor`.
     pub more: bool,
+    /// Absent: the whole workspace. Otherwise an opaque checksum of the
+    /// projects the asking guest reaches (CMP-2); another value means
+    /// another selection.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub reach: Option<String>,
 }
 
 /// `ticket_changed` of the gateway's stream.
@@ -220,8 +240,10 @@ mod tests {
             }],
             cursor: String::new(),
             more: true,
+            reach: Some(String::new()),
         });
         assert!(answer.thread.is_empty());
+        assert_eq!(answer.reach, None, "the whole workspace");
         assert_eq!(answer.cursor, "1");
     }
 }

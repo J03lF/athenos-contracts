@@ -7,4 +7,9 @@ export type TicketChangesQuery = {
 /**
  * `cursor` of the answer before; absent: start watching now.
  */
-since?: string, };
+since?: string, 
+/**
+ * The caller keeps answers of different `reach` apart (CMP-2). Without
+ * `true` a project guest is refused.
+ */
+scoped?: boolean, };

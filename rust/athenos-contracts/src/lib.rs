@@ -19,6 +19,7 @@ pub mod edit;
 pub mod favorites;
 pub mod field_assignments;
 pub mod field_definitions;
+pub mod guest_access;
 pub mod integrations;
 pub mod legal;
 pub mod limits;

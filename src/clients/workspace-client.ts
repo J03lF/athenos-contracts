@@ -7,6 +7,7 @@ import type {
   ResendInviteMailResponse,
   SendInviteMailsRequest,
   SendInviteMailsResponse,
+  SetGuestAccessRequest,
   RenameWorkspaceRequest,
   UpdateWorkspaceRequest,
   UpdateMemberRoleRequest,
@@ -87,6 +88,24 @@ export class WorkspaceApiClient {
     return this.http
       .patch<ApiEnvelope<WorkspaceMemberResponse>>(
         `/workspaces/${workspaceId}/members/${userId}`,
+        body,
+      )
+      .then(unwrap);
+  }
+
+  /**
+   * Which projects a guest reaches: the whole workspace, or only the ones
+   * named. Whoever may change a member's role; 400 for somebody who is no
+   * guest, 409 when `expected` is no longer what the server holds.
+   */
+  setGuestAccess(
+    workspaceId: string,
+    userId: string,
+    body: SetGuestAccessRequest,
+  ): Promise<WorkspaceMemberResponse> {
+    return this.http
+      .put<ApiEnvelope<WorkspaceMemberResponse>>(
+        `/workspaces/${workspaceId}/members/${userId}/projects`,
         body,
       )
       .then(unwrap);

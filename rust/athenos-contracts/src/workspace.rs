@@ -11,6 +11,7 @@ use ts_rs::TS;
 use utoipa::ToSchema;
 
 use crate::athenos_ai::AiQualityEngine;
+use crate::guest_access::{GuestAccess, GuestProjectScope};
 use crate::project_stats::ProjectHealthRules;
 use crate::ticket_types::TicketTypeColor;
 use crate::work::TicketPriority;
@@ -41,6 +42,11 @@ pub struct WorkspaceResponse {
     /// Every key present; `null` = the product default.
     #[serde(default)]
     pub settings: WorkspaceSettings,
+    /// `selected` when the caller is a guest of chosen projects only
+    /// (CMP-2); absent for everyone who reads the whole workspace.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub project_scope: Option<GuestProjectScope>,
 }
 
 /// Who a new ticket is assigned to when the composer names nobody.
@@ -382,6 +388,11 @@ pub struct WorkspaceMemberResponse {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub avatar_url: Option<String>,
+    /// A guest's projects (CMP-2); absent for every other role, and for a
+    /// guest in an answer to somebody who may not see it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub access: Option<GuestAccess>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, ToSchema, TS)]
@@ -435,6 +446,13 @@ pub struct InvitationResponse {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub mail_sent_at: Option<String>,
+    /// The projects a guest invitation opens (CMP-2): `all` for one made
+    /// before guests had projects; absent for every other role. A selection
+    /// names the projects as they were chosen, one deleted since included;
+    /// when none of them is left the link no longer works.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub access: Option<GuestAccess>,
 }
 
 /// How the latest mail of an invitation fared (G-028). `sent` says the mail
@@ -501,6 +519,10 @@ pub struct SendInviteMailsRequest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub language: Option<crate::mail::MailLanguage>,
+    /// As in [`CreateInviteRequest`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub access: Option<GuestAccess>,
 }
 
 /// `POST /workspaces/:id/invites/:invite_id/mail`: send an open
@@ -625,6 +647,13 @@ pub struct CreateInviteRequest {
     /// omitted: [`INVITE_DEFAULT_DAYS`] days from now (J4).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub expires_at: Option<String>,
+    /// The projects a guest will reach (CMP-2). Required for a role of tier
+    /// `guest` (400 with `details.reason`
+    /// [`crate::guest_access::GUEST_PROJECTS_REQUIRED_REASON`]); 400 for
+    /// any other role, which reads the whole workspace.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub access: Option<GuestAccess>,
 }
 
 /// How long an invitation lives when the request names no expiry (J4).

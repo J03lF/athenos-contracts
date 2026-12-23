@@ -428,8 +428,11 @@ impl<'de> Deserialize<'de> for PermissionSet {
     }
 }
 
-/// What a guest role can ever hold: watching and commenting (reading is
-/// membership). Applied after everything else, overrides included (§2.4).
+/// What a guest role can ever hold: watching and commenting. Reading is no
+/// permission: a guest who is a member reads the workspace, a project guest
+/// (`crate::guest_access`, CMP-2) only the projects chosen for them, with
+/// these same permissions there and none on the workspace itself. Applied
+/// after everything else, overrides included (§2.4).
 pub const GUEST_CEILING: PermissionSet =
     PermissionSet::of(&[Permission::TicketWatch, Permission::CommentCreate]);
 

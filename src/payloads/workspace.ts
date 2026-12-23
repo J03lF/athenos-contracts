@@ -3,7 +3,7 @@
  * settings, members and invitations.
  *
  * Generated from the Rust contracts in
- * `rust/athenos-contracts/src/workspace.rs` by ts-rs; do not add
+ * `rust/athenos-contracts/src/workspace.rs` and `guest_access.rs` by ts-rs; do not add
  * hand-written wire shapes here. Below the re-exports: value lists and
  * defaults the client needs at run time, and client helper types.
  */
@@ -16,6 +16,8 @@ export type { ComposerProperty } from '../generated/workspace/ComposerProperty';
 export type { CreateInviteRequest } from '../generated/workspace/CreateInviteRequest';
 export type { CreateWorkspaceRequest } from '../generated/workspace/CreateWorkspaceRequest';
 export type { DefaultAssignee } from '../generated/workspace/DefaultAssignee';
+export type { GuestAccess } from '../generated/workspace/GuestAccess';
+export type { GuestProjectScope } from '../generated/workspace/GuestProjectScope';
 export type { InvitationResponse } from '../generated/workspace/InvitationResponse';
 export type { InvitationStatus } from '../generated/workspace/InvitationStatus';
 export type { InviteDetailsResponse } from '../generated/workspace/InviteDetailsResponse';
@@ -27,6 +29,7 @@ export type { ResendInviteMailRequest } from '../generated/workspace/ResendInvit
 export type { ResendInviteMailResponse } from '../generated/workspace/ResendInviteMailResponse';
 export type { SendInviteMailsRequest } from '../generated/workspace/SendInviteMailsRequest';
 export type { SendInviteMailsResponse } from '../generated/workspace/SendInviteMailsResponse';
+export type { SetGuestAccessRequest } from '../generated/workspace/SetGuestAccessRequest';
 export type { JoinInviteResponse } from '../generated/workspace/JoinInviteResponse';
 export type { UpdateMemberRoleRequest } from '../generated/workspace/UpdateMemberRoleRequest';
 export type { UpdateWorkspaceRequest } from '../generated/workspace/UpdateWorkspaceRequest';
@@ -42,6 +45,12 @@ export {
   INVITE_MAX_DAYS,
   LINK_INVITE_MAX_ROLE,
 } from '../generated/workspace/invite-constants';
+export {
+  GUEST_PROJECTS_MAX,
+  GUEST_PROJECTS_REQUIRED_REASON,
+  GUEST_PROJECT_UNKNOWN_REASON,
+  GUEST_ROLE_REQUIRED_REASON,
+} from '../generated/workspace/guest-access-constants';
 
 /** The composer properties a workspace may order and hide, in default order. */
 export const COMPOSER_PROPERTIES = [
