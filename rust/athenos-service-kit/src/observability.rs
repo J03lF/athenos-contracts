@@ -305,12 +305,19 @@ pub mod redact {
     /// `athenos_contracts::access_keys::ACCESS_KEY_PREFIX`).
     const ACCESS_KEY: &str = "athk_";
 
+    /// Path segments whose next one is a secret: an invite link's token
+    /// (step 3.8a) and a calendar link's (CMP-19,
+    /// `athenos_contracts::calendar_feeds::CALENDAR_FEED_PATH`). Each is the
+    /// whole credential of its link.
+    const SECRET_AFTER: [&str; 2] = ["invite", "calendar-feed"];
+
     /// Free text as it may be logged (an error message, a body excerpt):
-    /// every `/invite/<token>` in it becomes `/invite/<redacted>`, the token
-    /// being whatever follows up to the next `/`, `?`, `#`, quote, bracket,
-    /// comma, semicolon or whitespace. For texts that quote a URL — the
-    /// host's client error names its target (3.8a, N1). An access key
-    /// (CMP-18) becomes `athk_<redacted>` wherever it stands.
+    /// every `/invite/<token>` and `/calendar-feed/<token>` in it becomes
+    /// `/invite/<redacted>` and `/calendar-feed/<redacted>`, the token being
+    /// whatever follows up to the next `/`, `?`, `#`, quote, bracket, comma,
+    /// semicolon or whitespace. For texts that quote a URL — the host's
+    /// client error names its target (3.8a, N1). An access key (CMP-18)
+    /// becomes `athk_<redacted>` wherever it stands.
     pub fn text(text: &str) -> std::borrow::Cow<'_, str> {
         let ends = |c: char| {
             matches!(
@@ -318,12 +325,23 @@ pub mod redact {
                 '/' | '?' | '#' | '"' | '\'' | ')' | ']' | '>' | ',' | ';'
             ) || c.is_whitespace()
         };
-        match mask_after(text, "/invite/", ends) {
-            std::borrow::Cow::Borrowed(text) => access_keys(text),
-            std::borrow::Cow::Owned(text) => match access_keys(&text) {
-                std::borrow::Cow::Owned(masked) => std::borrow::Cow::Owned(masked),
-                std::borrow::Cow::Borrowed(_) => std::borrow::Cow::Owned(text),
-            },
+        let mut masked = std::borrow::Cow::Borrowed(text);
+        for before in SECRET_AFTER {
+            if let Some(next) = changed(mask_after(&masked, &format!("/{before}/"), ends)) {
+                masked = std::borrow::Cow::Owned(next);
+            }
+        }
+        match changed(access_keys(&masked)) {
+            Some(next) => std::borrow::Cow::Owned(next),
+            None => masked,
+        }
+    }
+
+    /// The new text, when a mask found something.
+    fn changed(masked: std::borrow::Cow<'_, str>) -> Option<String> {
+        match masked {
+            std::borrow::Cow::Owned(text) => Some(text),
+            std::borrow::Cow::Borrowed(_) => None,
         }
     }
 
@@ -360,15 +378,17 @@ pub mod redact {
     }
 
     /// A request path as it may be logged: the secret segment of an invite
-    /// link (`/invite/<token>`, `/api/v1/invite/<token>/join`) becomes
-    /// `<redacted>` (step 3.8a). The token is the whole credential of a
-    /// link invite; the access logs, the `http` span and the refusal logs
-    /// all print paths, so every one of them goes through here. An access
-    /// key someone put into an address is masked as in [`text`].
+    /// link (`/invite/<token>`, `/api/v1/invite/<token>/join`) and of a
+    /// calendar link (`/calendar-feed/<token>.ics`, CMP-19) becomes
+    /// `<redacted>` (step 3.8a). The token is the whole credential of its
+    /// link; the access logs, the `http` span and the refusal logs all
+    /// print paths, so every one of them goes through here. An access key
+    /// someone put into an address is masked as in [`text`].
     pub fn path(path: &str) -> std::borrow::Cow<'_, str> {
         let segments: Vec<&str> = path.split('/').collect();
-        let secret =
-            |idx: usize| idx > 0 && segments[idx - 1] == "invite" && !segments[idx].is_empty();
+        let secret = |idx: usize| {
+            idx > 0 && SECRET_AFTER.contains(&segments[idx - 1]) && !segments[idx].is_empty()
+        };
         if !(0..segments.len()).any(secret) {
             return access_keys(path);
         }
@@ -510,6 +530,47 @@ mod tests {
             );
         }
     }
+
+    /// CMP-19: a calendar link's secret, with and without its ending, in a
+    /// path and in a text that quotes one.
+    #[test]
+    fn a_calendar_links_secret_is_masked() {
+        let secret = "AbCdEfGh0123456789AbCdEfGh0123456789abcd";
+        for (path, logged) in [
+            (
+                format!("/api/v1/calendar-feed/{secret}.ics"),
+                "/api/v1/calendar-feed/<redacted>",
+            ),
+            (
+                format!("/calendar-feed/{secret}/"),
+                "/calendar-feed/<redacted>/",
+            ),
+            (
+                format!("/calendar-feed/{secret}/calendar-feed/{secret}"),
+                "/calendar-feed/<redacted>/calendar-feed/<redacted>",
+            ),
+        ] {
+            assert_eq!(redact::path(&path), logged);
+        }
+        let masked = redact::text(&format!(
+            "error for url (http://127.0.0.1:41001/api/v1/calendar-feed/{secret}.ics?x=1); \
+             /invite/{secret} and /calendar-feed/{secret}, athk_{secret}"
+        ))
+        .into_owned();
+        assert_eq!(
+            masked,
+            "error for url (http://127.0.0.1:41001/api/v1/calendar-feed/<redacted>?x=1); \
+             /invite/<redacted> and /calendar-feed/<redacted>, athk_<redacted>"
+        );
+        for plain in ["/user/calendar-feed", "/calendar-feed/", "/app/calendar/x"] {
+            assert!(
+                matches!(redact::path(plain), std::borrow::Cow::Borrowed(p) if p == plain),
+                "{plain} must stay as it is"
+            );
+            assert!(matches!(redact::text(plain), std::borrow::Cow::Borrowed(_)));
+        }
+    }
+
     #[test]
     fn an_access_key_is_masked_wherever_it_stands() {
         let key = "athk_AbCdEfGh0123456789AbCdEfGh0123456789abcd";

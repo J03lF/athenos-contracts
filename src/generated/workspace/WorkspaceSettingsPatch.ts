@@ -24,4 +24,8 @@ project_health?: ProjectHealthRules | null,
 /**
  * Access keys for scripts (CMP-18); `null` = off.
  */
-access_keys_enabled?: boolean | null, };
+access_keys_enabled?: boolean | null, 
+/**
+ * Calendar links (CMP-19); `null` = off.
+ */
+calendar_feed_enabled?: boolean | null, };

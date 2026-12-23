@@ -159,6 +159,11 @@ pub struct WorkspaceSettings {
     /// again, those not revoked work again (`access_keys`).
     #[serde(default)]
     pub access_keys_enabled: Option<bool>,
+    /// Whether members may have a calendar link here (CMP-19). `null` =
+    /// **off**. Off closes every link of the workspace at once; on again,
+    /// those not removed work again (`calendar_feeds`).
+    #[serde(default)]
+    pub calendar_feed_enabled: Option<bool>,
 }
 
 /// The longest status display name, in characters.
@@ -240,6 +245,10 @@ pub struct WorkspaceSettingsPatch {
     #[serde(default, skip_serializing_if = "Patch::is_absent")]
     #[schema(value_type = Option<bool>)]
     pub access_keys_enabled: Patch<bool>,
+    /// Calendar links (CMP-19); `null` = off.
+    #[serde(default, skip_serializing_if = "Patch::is_absent")]
+    #[schema(value_type = Option<bool>)]
+    pub calendar_feed_enabled: Patch<bool>,
 }
 
 /// `PATCH /workspaces/:id`: owners and admins (403 otherwise). An absent

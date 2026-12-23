@@ -75,4 +75,10 @@ project_health: ProjectHealthRules | null,
  * `null` = **off**. Off closes every key of the workspace at once; on
  * again, those not revoked work again (`access_keys`).
  */
-access_keys_enabled: boolean | null, };
+access_keys_enabled: boolean | null, 
+/**
+ * Whether members may have a calendar link here (CMP-19). `null` =
+ * **off**. Off closes every link of the workspace at once; on again,
+ * those not removed work again (`calendar_feeds`).
+ */
+calendar_feed_enabled: boolean | null, };

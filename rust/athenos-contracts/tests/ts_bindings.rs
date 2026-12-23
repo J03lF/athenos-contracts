@@ -29,11 +29,11 @@ use std::path::{Path, PathBuf};
 
 use athenos_contracts::{
     access_keys, account, activity, admin, athenos_ai, attachments, auth, boot, calendar,
-    code_links, common, dashboard, data_transfer, docs, edit, favorites, field_assignments,
-    field_definitions, guest_access, integrations, legal, limits, listing, mail, notices,
-    notifications, overrides, policy, project_stats, queues, release_notes, request_forms, roadmap,
-    roles, search, shared_views, status_rules, teams, ticket_changes, ticket_check, ticket_types,
-    timer, user, work, workflow, workspace,
+    calendar_feeds, code_links, common, dashboard, data_transfer, docs, edit, favorites,
+    field_assignments, field_definitions, guest_access, integrations, legal, limits, listing, mail,
+    notices, notifications, overrides, policy, project_stats, queues, release_notes, request_forms,
+    roadmap, roles, search, shared_views, status_rules, teams, ticket_changes, ticket_check,
+    ticket_types, timer, user, work, workflow, workspace,
 };
 use ts_rs::{Config, TS};
 
@@ -471,6 +471,13 @@ fn render(out: &Path) {
         access_keys::AccessKeyCreatedResponse,
         access_keys::AccessKeyRevokedResponse,
         access_keys::AccessKeyIdentityResponse,
+        // a person's calendar link (CMP-19)
+        calendar_feeds::CalendarFeedState,
+        calendar_feeds::CalendarFeedResponse,
+        calendar_feeds::CalendarFeedStatusResponse,
+        calendar_feeds::CreateCalendarFeedRequest,
+        calendar_feeds::CalendarFeedCreatedResponse,
+        calendar_feeds::CalendarFeedRemovedResponse,
         // code connections and a ticket's development links (G-021)
         code_links::CodeProvider,
         code_links::CodeHookEvent,
