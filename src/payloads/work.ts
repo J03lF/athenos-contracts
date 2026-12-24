@@ -22,6 +22,8 @@ export type { BulkUpdateFailure } from '../generated/work/BulkUpdateFailure';
 export type { BulkUpdateTicketsRequest } from '../generated/work/BulkUpdateTicketsRequest';
 export type { BulkUpdateTicketsResponse } from '../generated/work/BulkUpdateTicketsResponse';
 export type { BurndownPointResponse } from '../generated/work/BurndownPointResponse';
+export type { CommentReactionKind } from '../generated/work/CommentReactionKind';
+export type { CommentReactionSummary } from '../generated/work/CommentReactionSummary';
 export type { CompleteSprintRequest } from '../generated/work/CompleteSprintRequest';
 export type { CreateLabelRequest } from '../generated/work/CreateLabelRequest';
 export type { CreateMilestoneRequest } from '../generated/work/CreateMilestoneRequest';

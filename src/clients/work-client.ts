@@ -63,6 +63,7 @@ import type {
   UpdateTicketRequest,
   TicketEdit,
   AddTicketCommentRequest,
+  CommentReactionKind,
   MoveTicketRequest,
   RankTicketRequest,
   MoveTicketProjectRequest,
@@ -457,6 +458,30 @@ export class WorkApiClient {
       )
       .then(unwrap);
   }
+  /**
+   * React to a comment (CMP-16), as the caller; `comment.create`. Its author
+   * gets a notice, never a mail. Setting the same sign again changes nothing.
+   */
+  addCommentReaction(
+    ticketId: string,
+    commentId: string,
+    reaction: CommentReactionKind,
+  ): Promise<void> {
+    return this.http
+      .put(`/work/tickets/${ticketId}/comments/${commentId}/reactions/${reaction}`)
+      .then(() => undefined);
+  }
+  /** Take one's own reaction back; the author's notice goes with the last. */
+  removeCommentReaction(
+    ticketId: string,
+    commentId: string,
+    reaction: CommentReactionKind,
+  ): Promise<void> {
+    return this.http
+      .delete(`/work/tickets/${ticketId}/comments/${commentId}/reactions/${reaction}`)
+      .then(() => undefined);
+  }
+
   /** Remove a comment. Its author, or an operator. */
   deleteTicketComment(ticketId: string, commentId: string): Promise<void> {
     return this.http

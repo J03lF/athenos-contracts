@@ -13,6 +13,7 @@ pub mod boot;
 pub mod calendar;
 pub mod calendar_feeds;
 pub mod code_links;
+pub mod comment_reactions;
 pub mod common;
 pub mod dashboard;
 pub mod data_transfer;

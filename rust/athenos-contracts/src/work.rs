@@ -30,6 +30,7 @@ use ts_rs::TS;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
+use crate::comment_reactions::CommentReactionSummary;
 use crate::edit::{SetOps, TextHash};
 use crate::request_forms::CommentVisibility;
 use crate::Patch;
@@ -1736,6 +1737,12 @@ pub struct TicketCommentResponse {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub from_customer: Option<bool>,
+    /// How people reacted (CMP-16), each sign once, those in use only;
+    /// absent when nobody did, and in the answer of writing or editing the
+    /// comment, which does not read them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<CommentReactionSummary>>", optional)]
+    pub reactions: Vec<CommentReactionSummary>,
 }
 
 /// `POST /work/tickets/:id/comments` and
@@ -2718,6 +2725,7 @@ mod tests {
                 edited_at: None,
                 visibility: None,
                 from_customer: None,
+                reactions: Vec::new(),
             }],
             meta: crate::listing::PageMeta {
                 next_cursor: Some("1_0".into()),
@@ -2798,6 +2806,7 @@ mod tests {
             edited_at: None,
             visibility: None,
             from_customer: None,
+            reactions: Vec::new(),
         };
         let plain = serde_json::to_value(&comment).unwrap();
         assert!(plain.get("author_deleted").is_none());
@@ -2820,6 +2829,7 @@ mod tests {
             edited_at: None,
             visibility: None,
             from_customer: None,
+            reactions: Vec::new(),
         };
         let plain = serde_json::to_value(&comment).unwrap();
         assert!(plain.get("visibility").is_none());
@@ -2841,6 +2851,29 @@ mod tests {
             json!({ "body": "Hi", "visibility": "public" })
         )
         .is_err());
+    }
+
+    #[test]
+    fn a_comment_carries_reactions_only_when_there_are_some() {
+        use crate::comment_reactions::CommentReactionKind;
+
+        let plain = json!({
+            "id": "c", "ticket_id": "t", "author_id": "u", "body": "Hi",
+            "created_at": "2026-10-29T00:00:00Z", "edited_at": null
+        });
+        let mut comment: TicketCommentResponse = serde_json::from_value(plain.clone()).unwrap();
+        assert_eq!(comment.reactions, Vec::new());
+        assert_eq!(serde_json::to_value(&comment).unwrap(), plain);
+        comment.reactions.push(CommentReactionSummary {
+            reaction: CommentReactionKind::ThumbsUp,
+            count: 2,
+            mine: true,
+            names: vec!["Lea Frei".into()],
+        });
+        assert_eq!(
+            serde_json::to_value(&comment).unwrap()["reactions"],
+            json!([{ "reaction": "thumbs_up", "count": 2, "mine": true, "names": ["Lea Frei"] }])
+        );
     }
 
     #[test]

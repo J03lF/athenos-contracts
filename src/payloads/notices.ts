@@ -14,6 +14,11 @@
 export const NOTICE_WATCH_ADDED = 'watch_added';
 /** A page of the docs mentions the reader, who was not in its text before. */
 export const NOTICE_DOC_MENTIONED = 'doc_mentioned';
+/**
+ * Somebody reacted to the reader's comment; `metadata.reaction` is the sign
+ * they set last (`CommentReactionKind`).
+ */
+export const NOTICE_COMMENT_REACTION = 'comment_reaction';
 
 /**
  * The key of `preferences` with the groups of notices the person does not
@@ -22,6 +27,8 @@ export const NOTICE_DOC_MENTIONED = 'doc_mentioned';
 export const NOTICES_OFF = 'notices_off';
 /** `NOTICES_OFF`: a mention in the docs. */
 export const NOTICE_GROUP_DOCS = 'docs';
+/** `NOTICES_OFF`: a reaction to a comment of theirs. */
+export const NOTICE_GROUP_REACTIONS = 'reactions';
 
 export type { InboxNotice } from '../generated/work/InboxNotice';
 export type { NoticeDoc } from '../generated/work/NoticeDoc';

@@ -16,6 +16,11 @@ pub const NOTICE_WATCH_ADDED: &str = "watch_added";
 /// [`InboxNotice::kind`]: a page of the docs mentions the reader, who was
 /// not in its text before (DAY-20).
 pub const NOTICE_DOC_MENTIONED: &str = "doc_mentioned";
+/// [`InboxNotice::kind`]: somebody reacted to the reader's comment (CMP-16).
+/// One per comment and person; `metadata.reaction` is the sign they set
+/// last (`crate::comment_reactions::CommentReactionKind`), as it is now:
+/// taken back, the notice is gone.
+pub const NOTICE_COMMENT_REACTION: &str = "comment_reaction";
 
 /// The key of the person's `preferences` with the groups of notices they
 /// do not want, a list of [`NOTICE_GROUP_DOCS`] and what follows it; absent
@@ -24,6 +29,8 @@ pub const NOTICE_DOC_MENTIONED: &str = "doc_mentioned";
 pub const NOTICES_OFF: &str = "notices_off";
 /// [`NOTICES_OFF`]: a mention in the docs.
 pub const NOTICE_GROUP_DOCS: &str = "docs";
+/// [`NOTICES_OFF`]: a reaction to a comment of theirs.
+pub const NOTICE_GROUP_REACTIONS: &str = "reactions";
 
 /// One notice. Read and archived like an entry: the `inbox_state` rules by
 /// its `id` and `created_at`.
