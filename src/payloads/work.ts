@@ -16,6 +16,8 @@ export type { AddWorkLogRequest } from '../generated/work/AddWorkLogRequest';
 export type { AssignTicketRequest } from '../generated/work/AssignTicketRequest';
 export type { AssignTicketsRequest } from '../generated/work/AssignTicketsRequest';
 export type { AssignTicketsResponse } from '../generated/work/AssignTicketsResponse';
+export type { BulkDeleteTicketsRequest } from '../generated/work/BulkDeleteTicketsRequest';
+export type { BulkDeleteTicketsResponse } from '../generated/work/BulkDeleteTicketsResponse';
 export type { BulkSetFieldRequest } from '../generated/work/BulkSetFieldRequest';
 export type { BulkUpdateConflict } from '../generated/work/BulkUpdateConflict';
 export type { BulkUpdateFailure } from '../generated/work/BulkUpdateFailure';

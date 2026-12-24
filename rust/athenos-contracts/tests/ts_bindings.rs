@@ -206,6 +206,8 @@ fn render(out: &Path) {
         work::MoveTicketProjectResponse,
         work::TicketProjectMove,
         work::DeletedTicketResponse,
+        work::BulkDeleteTicketsRequest,
+        work::BulkDeleteTicketsResponse,
         // work: a ticket's comments by page (G-164)
         work::TicketCommentsQuery,
         listing::Page<work::TicketCommentResponse>,

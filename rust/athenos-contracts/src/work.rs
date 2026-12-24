@@ -1229,6 +1229,32 @@ pub struct DeletedTicketResponse {
     pub purge_after: Option<DateTime<Utc>>,
 }
 
+/// Several tickets to the trash at once: `POST /work/tickets/bulk/delete`
+/// (DND-17), 1 to 200 of them.
+///
+/// Each one as `DELETE /work/tickets/:id` would: the same right per ticket,
+/// its subtasks along, back from the trash like any other.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export_to = "work/")]
+pub struct BulkDeleteTicketsRequest {
+    pub ticket_ids: Vec<String>,
+}
+
+/// What a bulk delete did, per ticket. Always HTTP 200, unless not one of
+/// the tickets is the caller's to delete.
+///
+/// Every ticket asked for that is not in `failed` is in the trash: named in
+/// `deleted`, or gone along with a ticket above it that is.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
+#[ts(export_to = "work/")]
+pub struct BulkDeleteTicketsResponse {
+    /// The tickets deleted on their own, each a row of the trash.
+    pub deleted: Vec<DeletedTicketResponse>,
+    /// The ones still there, with the refusal of their single delete.
+    pub failed: Vec<BulkUpdateFailure>,
+}
+
 // ============================================================
 // Ticket trash (N-19)
 // ============================================================
@@ -3188,6 +3214,34 @@ mod tests {
             serde_json::to_value(&new).expect("serialise")["purge_after"],
             json!("2026-12-09T10:00:00Z")
         );
+    }
+
+    /// DND-17: a selection to the trash. The body takes the tickets and
+    /// nothing else; the answer names what was deleted and what was not.
+    #[test]
+    fn a_bulk_delete_names_its_tickets_and_nothing_else() {
+        let body = json!({ "ticket_ids": ["a", "b"] });
+        let req: BulkDeleteTicketsRequest = serde_json::from_value(body.clone()).expect("body");
+        assert_eq!(serde_json::to_value(&req).expect("serialise"), body);
+        assert!(serde_json::from_value::<BulkDeleteTicketsRequest>(
+            json!({ "ticket_ids": ["a"], "purge": true })
+        )
+        .is_err());
+        assert!(serde_json::from_value::<BulkDeleteTicketsRequest>(json!({})).is_err());
+
+        let answer = json!({
+            "deleted": [{ "id": "a", "subtasks": 2, "purge_after": "2027-01-23T10:00:00Z" }],
+            "failed": [{ "ticket_id": "b", "code": "ATH-AUTH-002", "message": "no",
+                "reason": "subtasks_not_deletable" }]
+        });
+        let read: BulkDeleteTicketsResponse =
+            serde_json::from_value(answer.clone()).expect("answer");
+        assert_eq!(read.deleted[0].subtasks, 2);
+        assert_eq!(
+            read.failed[0].reason.as_deref(),
+            Some("subtasks_not_deletable")
+        );
+        assert_eq!(serde_json::to_value(&read).expect("serialise"), answer);
     }
 
     #[test]

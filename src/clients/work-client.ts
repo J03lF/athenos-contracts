@@ -1,5 +1,7 @@
 import type {
   AssignTicketRequest,
+  BulkDeleteTicketsRequest,
+  BulkDeleteTicketsResponse,
   BulkUpdateTicketsRequest,
   BulkUpdateTicketsResponse,
   AssignTicketsRequest,
@@ -350,6 +352,21 @@ export class WorkApiClient {
   deleteTicket(id: string): Promise<DeletedTicketResponse> {
     return this.http
       .delete<ApiEnvelope<DeletedTicketResponse>>(`/work/tickets/${id}`)
+      .then(unwrap);
+  }
+  /**
+   * Delete several tickets at once, at most 200, each as `deleteTicket`
+   * would. Answers per ticket: check `failed`. One below another of them
+   * goes along with it and is named in neither list.
+   */
+  deleteTickets(
+    body: BulkDeleteTicketsRequest,
+  ): Promise<BulkDeleteTicketsResponse> {
+    return this.http
+      .post<ApiEnvelope<BulkDeleteTicketsResponse>>(
+        '/work/tickets/bulk/delete',
+        body,
+      )
       .then(unwrap);
   }
 
