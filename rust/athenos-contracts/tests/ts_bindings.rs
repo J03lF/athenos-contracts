@@ -28,13 +28,13 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use athenos_contracts::{
-    access_keys, account, activity, admin, athenos_ai, attachments, auth, boot, calendar,
-    calendar_feeds, code_links, comment_reactions, common, dashboard, data_transfer, docs, edit,
-    favorites, field_assignments, field_definitions, guest_access, integrations, legal, limits,
-    listing, mail, notices, notifications, overrides, policy, project_stats, queues, release_notes,
-    request_forms, roadmap, roles, search, shared_views, sla_targets, status_rules, teams,
-    text_templates, ticket_changes, ticket_check, ticket_recurrences, ticket_types, time_report,
-    timer, user, work, workflow, workspace,
+    access_keys, account, activity, admin, athenos_ai, attachments, auth, automations, boot,
+    calendar, calendar_feeds, code_links, comment_reactions, common, dashboard, data_transfer,
+    docs, edit, favorites, field_assignments, field_definitions, guest_access, integrations, legal,
+    limits, listing, mail, notices, notifications, overrides, policy, project_stats, queues,
+    release_notes, request_forms, roadmap, roles, search, shared_views, sla_targets, status_rules,
+    teams, text_templates, ticket_changes, ticket_check, ticket_recurrences, ticket_types,
+    time_report, timer, user, work, workflow, workspace,
 };
 use ts_rs::{Config, TS};
 
@@ -490,6 +490,12 @@ fn render(out: &Path) {
         ticket_recurrences::TicketRecurrenceResponse,
         ticket_recurrences::TicketRecurrenceStateResponse,
         ticket_recurrences::SetTicketRecurrenceRequest,
+        // what a project does by itself (CMP-5)
+        automations::ParentMove,
+        automations::AutomationSwitch,
+        automations::WaitingReminder,
+        automations::ProjectAutomationsResponse,
+        automations::UpdateProjectAutomationsRequest,
         // favourites (G-089)
         favorites::FavoriteKind,
         favorites::FavoriteResponse,

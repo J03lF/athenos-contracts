@@ -21,6 +21,11 @@ export const NOTICE_DOC_MENTIONED = 'doc_mentioned';
 export const NOTICE_COMMENT_REACTION = 'comment_reaction';
 /** The time has come that the reader asked to be reminded of a ticket at (CMP-10). */
 export const NOTICE_TICKET_REMINDER = 'ticket_reminder';
+/**
+ * A ticket waits longer in one status than its project allows (CMP-5).
+ * `metadata`: `since` (RFC 3339), `status` (the key), `days`.
+ */
+export const NOTICE_TICKET_WAITING = 'ticket_waiting';
 
 /** How far ahead a reminder may lie, in days. */
 export const REMINDER_MAX_DAYS = 366;

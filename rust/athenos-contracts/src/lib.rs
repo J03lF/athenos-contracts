@@ -9,6 +9,7 @@ pub mod admin;
 pub mod athenos_ai;
 pub mod attachments;
 pub mod auth;
+pub mod automations;
 pub mod boot;
 pub mod calendar;
 pub mod calendar_feeds;

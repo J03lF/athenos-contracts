@@ -34,6 +34,11 @@ pub const NOTICE_COMMENT_REACTION: &str = "comment_reaction";
 /// [`InboxNotice::kind`]: the time has come that the reader asked to be
 /// reminded of a ticket at (`POST /work/reminders`, CMP-10).
 pub const NOTICE_TICKET_REMINDER: &str = "ticket_reminder";
+/// [`InboxNotice::kind`]: a ticket waits longer in one status than its
+/// project allows (`crate::automations`, CMP-5). `metadata`: `since` (RFC
+/// 3339, when it entered the status), `status` (the key) and `days` (whole
+/// ones, when the notice was written). Nobody did it.
+pub const NOTICE_TICKET_WAITING: &str = "ticket_waiting";
 
 /// The key of the person's `preferences` with the groups of notices they
 /// do not want, a list of [`NOTICE_GROUP_DOCS`] and what follows it; absent
