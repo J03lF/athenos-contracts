@@ -10,6 +10,10 @@ export type DocListQuery = {
  */
 collection?: string, 
 /**
+ * A project id: the pages that belong to it. Absent = every page.
+ */
+project?: string, 
+/**
  * Case-insensitive substring of title or body, ≤ 100 chars.
  */
 q?: string, 

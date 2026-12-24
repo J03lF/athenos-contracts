@@ -10,6 +10,7 @@ import type {
   DocRevisionSummaryResponse,
   DocRevisionsQuery,
   RestoreDocRevisionRequest,
+  TicketDocsResponse,
   UpdateDocCollectionRequest,
   UpdateDocRequest,
 } from '../payloads/docs';
@@ -72,6 +73,7 @@ export class DocsApiClient {
   list(workspaceId: string, query: DocListQuery = {}): Promise<DocListResponse> {
     const params = new URLSearchParams();
     if (query.collection) params.set('collection', query.collection);
+    if (query.project) params.set('project', query.project);
     if (query.q) params.set('q', query.q);
     if (query.sort) params.set('sort', query.sort);
     if (query.limit !== undefined) params.set('limit', String(query.limit));
@@ -79,6 +81,13 @@ export class DocsApiClient {
     return this.http.get<DocListResponse>(
       `/work/workspaces/${workspaceId}/docs${qs ? `?${qs}` : ''}`,
     );
+  }
+
+  /** The pages that name a ticket by its key, or by one it had before (CMP-17). */
+  listForTicket(ticketId: string): Promise<TicketDocsResponse> {
+    return this.http
+      .get<ApiEnvelope<TicketDocsResponse>>(`/work/tickets/${ticketId}/docs`)
+      .then(unwrap);
   }
 
   create(workspaceId: string, body: CreateDocRequest): Promise<DocResponse> {

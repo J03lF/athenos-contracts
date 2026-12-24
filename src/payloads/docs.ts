@@ -22,6 +22,8 @@ export const DOC_REVISION_MERGE_SECONDS = 600;
 export const DOC_REVISION_PAGE_DEFAULT_LIMIT = 30;
 /** The most versions one page of the list holds; more is clamped. */
 export const DOC_REVISION_PAGE_MAX_LIMIT = 100;
+/** The most pages the list of those that name a ticket holds (CMP-17). */
+export const TICKET_DOCS_MAX = 20;
 
 export type { CreateDocCollectionRequest } from '../generated/docs/CreateDocCollectionRequest';
 export type { CreateDocRequest } from '../generated/docs/CreateDocRequest';
@@ -29,6 +31,7 @@ export type { DocCollectionResponse } from '../generated/docs/DocCollectionRespo
 export type { DocListMeta } from '../generated/docs/DocListMeta';
 export type { DocListQuery } from '../generated/docs/DocListQuery';
 export type { DocListResponse } from '../generated/docs/DocListResponse';
+export type { DocMentionResponse } from '../generated/docs/DocMentionResponse';
 export type { DocResponse } from '../generated/docs/DocResponse';
 export type { DocSort } from '../generated/docs/DocSort';
 export type { DocSummaryResponse } from '../generated/docs/DocSummaryResponse';
@@ -40,3 +43,4 @@ export type { DocRevisionSummaryResponse } from '../generated/docs/DocRevisionSu
 export type { DocRevisionResponse } from '../generated/docs/DocRevisionResponse';
 export type { DocRevisionsQuery } from '../generated/docs/DocRevisionsQuery';
 export type { RestoreDocRevisionRequest } from '../generated/docs/RestoreDocRevisionRequest';
+export type { TicketDocsResponse } from '../generated/docs/TicketDocsResponse';

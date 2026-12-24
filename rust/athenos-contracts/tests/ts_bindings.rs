@@ -456,6 +456,8 @@ fn render(out: &Path) {
         docs::DocEdit,
         docs::DocListQuery,
         docs::DocSort,
+        docs::DocMentionResponse,
+        docs::TicketDocsResponse,
         docs::DocRevisionSummaryResponse,
         docs::DocRevisionResponse,
         docs::DocRevisionsQuery,

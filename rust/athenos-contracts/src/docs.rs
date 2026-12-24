@@ -271,6 +271,9 @@ pub struct DocListQuery {
     /// A collection id, or `unfiled`. Absent = every page.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub collection: Option<String>,
+    /// A project id: the pages that belong to it. Absent = every page.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project: Option<String>,
     /// Case-insensitive substring of title or body, ≤ 100 chars.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub q: Option<String>,
@@ -291,6 +294,37 @@ pub enum DocSort {
     /// Newest change first (the default).
     Updated,
     Title,
+}
+
+// ---------------------------------------------------------------------
+// The pages that name a ticket (CMP-17)
+// ---------------------------------------------------------------------
+
+/// The most pages `GET /work/tickets/:id/docs` lists.
+pub const TICKET_DOCS_MAX: usize = 20;
+
+/// A page that names a ticket, as the ticket lists it.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, ToSchema, TS)]
+#[ts(export_to = "docs/")]
+pub struct DocMentionResponse {
+    pub id: String,
+    pub slug: String,
+    pub title: String,
+    pub updated_at: String,
+}
+
+/// `GET /work/tickets/:id/docs`: the live pages whose title or text names
+/// the ticket by its key, or by one it had before it moved to another
+/// project, last changed first. A key counts as in every text: whole
+/// (`WEB-1` is not in `WEB-12`) and not as part of an address. Whoever
+/// reads the ticket is told of the pages they read themselves.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, ToSchema, TS)]
+#[ts(export_to = "docs/")]
+pub struct TicketDocsResponse {
+    /// At most [`TICKET_DOCS_MAX`].
+    pub docs: Vec<DocMentionResponse>,
+    /// Further pages name it.
+    pub more: bool,
 }
 
 // ---------------------------------------------------------------------
