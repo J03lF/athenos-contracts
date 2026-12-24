@@ -32,8 +32,8 @@ use athenos_contracts::{
     calendar_feeds, code_links, common, dashboard, data_transfer, docs, edit, favorites,
     field_assignments, field_definitions, guest_access, integrations, legal, limits, listing, mail,
     notices, notifications, overrides, policy, project_stats, queues, release_notes, request_forms,
-    roadmap, roles, search, shared_views, status_rules, teams, ticket_changes, ticket_check,
-    ticket_types, timer, user, work, workflow, workspace,
+    roadmap, roles, search, shared_views, status_rules, teams, text_templates, ticket_changes,
+    ticket_check, ticket_types, timer, user, work, workflow, workspace,
 };
 use ts_rs::{Config, TS};
 
@@ -456,6 +456,13 @@ fn render(out: &Path) {
         shared_views::SharedViewListResponse,
         shared_views::CreateSharedViewRequest,
         shared_views::UpdateSharedViewRequest,
+        // snippets and ticket templates (CMP-12)
+        text_templates::TextTemplateKind,
+        text_templates::TextTemplateFields,
+        text_templates::TextTemplateResponse,
+        text_templates::TextTemplateListResponse,
+        text_templates::CreateTextTemplateRequest,
+        text_templates::UpdateTextTemplateRequest,
         // favourites (G-089)
         favorites::FavoriteKind,
         favorites::FavoriteResponse,

@@ -43,6 +43,7 @@ pub mod search;
 pub mod shared_views;
 pub mod status_rules;
 pub mod teams;
+pub mod text_templates;
 pub mod ticket_changes;
 pub mod ticket_check;
 pub mod ticket_types;
