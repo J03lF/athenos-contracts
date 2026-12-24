@@ -32,9 +32,9 @@ use athenos_contracts::{
     calendar_feeds, code_links, common, dashboard, data_transfer, docs, edit, favorites,
     field_assignments, field_definitions, guest_access, integrations, legal, limits, listing, mail,
     notices, notifications, overrides, policy, project_stats, queues, release_notes, request_forms,
-    roadmap, roles, search, shared_views, status_rules, teams, text_templates, ticket_changes,
-    ticket_check, ticket_recurrences, ticket_types, time_report, timer, user, work, workflow,
-    workspace,
+    roadmap, roles, search, shared_views, sla_targets, status_rules, teams, text_templates,
+    ticket_changes, ticket_check, ticket_recurrences, ticket_types, time_report, timer, user, work,
+    workflow, workspace,
 };
 use ts_rs::{Config, TS};
 
@@ -472,6 +472,10 @@ fn render(out: &Path) {
         shared_views::CreateSharedViewRequest,
         shared_views::UpdateSharedViewRequest,
         // snippets and ticket templates (CMP-12)
+        sla_targets::SlaTarget,
+        sla_targets::ProjectSlaTarget,
+        sla_targets::ProjectSlaTargetsResponse,
+        sla_targets::SetProjectSlaTargetsRequest,
         text_templates::TextTemplateKind,
         text_templates::TextTemplateFields,
         text_templates::TextTemplateResponse,
