@@ -74,6 +74,7 @@ import type {
   WatchStateResponse,
   WorkStatsResponse,
 } from '../payloads/work';
+import type { CreateReminderRequest, InboxNotice } from '../payloads/notices';
 import type { TicketWriteResponse } from '../payloads/status-rules';
 import type { Page, TicketSummary, WorkspaceSprintsQuery } from '../payloads/ticket-list';
 import type { ProjectStatsQuery, ProjectStatsResponse } from '../payloads/project-stats';
@@ -208,6 +209,26 @@ export class WorkApiClient {
     params.set('with_digests', 'true');
     params.set('with_notices', 'true');
     return this.http.get<InboxResponse>(`/work/inbox?${params.toString()}`);
+  }
+
+  /**
+   * Show the caller a ticket, or a notice of their inbox, again later
+   * (CMP-10). A person has one reminder of a ticket still to come: a new one
+   * takes its place. Answers the notice that will show, its `created_at` the
+   * time it does.
+   */
+  createReminder(body: CreateReminderRequest): Promise<InboxNotice> {
+    return this.http.post<ApiEnvelope<InboxNotice>>('/work/reminders', body).then(unwrap);
+  }
+  /** The caller's own reminders still to come, the next one first. */
+  reminders(q: Omit<PerUserListQuery, 'limit'> = {}): Promise<InboxNotice[]> {
+    return this.http
+      .get<ApiEnvelope<InboxNotice[]>>(`/work/reminders${perUserQs(q)}`)
+      .then(unwrap);
+  }
+  /** Take one back. */
+  deleteReminder(id: string): Promise<void> {
+    return this.http.delete<void>(`/work/reminders/${encodeURIComponent(id)}`);
   }
 
   /**

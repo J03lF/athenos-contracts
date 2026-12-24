@@ -624,6 +624,7 @@ fn render(out: &Path) {
         notifications::DigestResponse,
         notifications::DigestListResponse,
         notifications::InboxDigest,
+        notices::CreateReminderRequest,
         notices::InboxNotice,
         notices::NoticeDoc,
         notices::NoticeTicket,

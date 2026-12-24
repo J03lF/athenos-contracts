@@ -19,6 +19,11 @@ export const NOTICE_DOC_MENTIONED = 'doc_mentioned';
  * they set last (`CommentReactionKind`).
  */
 export const NOTICE_COMMENT_REACTION = 'comment_reaction';
+/** The time has come that the reader asked to be reminded of a ticket at (CMP-10). */
+export const NOTICE_TICKET_REMINDER = 'ticket_reminder';
+
+/** How far ahead a reminder may lie, in days. */
+export const REMINDER_MAX_DAYS = 366;
 
 /**
  * The key of `preferences` with the groups of notices the person does not
@@ -30,6 +35,7 @@ export const NOTICE_GROUP_DOCS = 'docs';
 /** `NOTICES_OFF`: a reaction to a comment of theirs. */
 export const NOTICE_GROUP_REACTIONS = 'reactions';
 
+export type { CreateReminderRequest } from '../generated/work/CreateReminderRequest';
 export type { InboxNotice } from '../generated/work/InboxNotice';
 export type { NoticeDoc } from '../generated/work/NoticeDoc';
 export type { NoticeTicket } from '../generated/work/NoticeTicket';

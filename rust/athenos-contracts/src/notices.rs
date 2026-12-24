@@ -4,6 +4,16 @@
 //!
 //! `GET /work/inbox?with_notices=true` answers them as
 //! [`crate::work::InboxResponse::notices`].
+//!
+//! A person sets some of them for themselves (CMP-10): a reminder of a
+//! ticket, or a notice that comes again later. Until then it is in no inbox,
+//! only in the list of what is still to come:
+//!
+//! - `POST /work/reminders`: [`CreateReminderRequest`], answers the
+//!   [`InboxNotice`] that will show, its `created_at` the time it does.
+//! - `GET /work/reminders`: the caller's own still to come, the next one
+//!   first ([`crate::work::PerUserListQuery`] without `limit`).
+//! - `DELETE /work/reminders/:id`: takes one back; `204`.
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value as JsonValue;
@@ -21,6 +31,9 @@ pub const NOTICE_DOC_MENTIONED: &str = "doc_mentioned";
 /// last (`crate::comment_reactions::CommentReactionKind`), as it is now:
 /// taken back, the notice is gone.
 pub const NOTICE_COMMENT_REACTION: &str = "comment_reaction";
+/// [`InboxNotice::kind`]: the time has come that the reader asked to be
+/// reminded of a ticket at (`POST /work/reminders`, CMP-10).
+pub const NOTICE_TICKET_REMINDER: &str = "ticket_reminder";
 
 /// The key of the person's `preferences` with the groups of notices they
 /// do not want, a list of [`NOTICE_GROUP_DOCS`] and what follows it; absent
@@ -67,6 +80,30 @@ pub struct InboxNotice {
     pub metadata: Option<JsonValue>,
     /// RFC 3339: since when it shows. What `inbox_state` compares.
     pub created_at: String,
+}
+
+/// How far ahead a reminder may lie, in days: a year, a leap year too.
+pub const REMINDER_MAX_DAYS: i64 = 366;
+
+/// `POST /work/reminders` (CMP-10): show the caller something again at
+/// `remind_at`, in the future and at most [`REMINDER_MAX_DAYS`] ahead. Of
+/// `ticket_id` and `notice_id` exactly one; else, and for a notice that
+/// cannot wait (an event about to begin), `400`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export_to = "work/", optional_fields)]
+pub struct CreateReminderRequest {
+    /// RFC 3339.
+    pub remind_at: String,
+    /// A ticket the caller reads; `404` else. A person has one reminder of
+    /// a ticket still to come: a new one takes its place.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ticket_id: Option<String>,
+    /// A notice in the caller's inbox, which comes again under a new id; the
+    /// one there stays as it is, for the client to archive. `404` for any
+    /// other id, also a digest's or an entry's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub notice_id: Option<String>,
 }
 
 /// The ticket of a notice, as it is now.
@@ -120,5 +157,21 @@ mod tests {
             serde_json::from_value::<InboxNotice>(wire).expect("read back"),
             notice
         );
+    }
+
+    /// One of the two is named, the other left out, and nothing else goes.
+    #[test]
+    fn a_reminder_on_the_wire() {
+        let wire = serde_json::json!({
+            "remind_at": "2026-12-24T08:00:00+01:00",
+            "ticket_id": "t1",
+        });
+        let asked: CreateReminderRequest =
+            serde_json::from_value(wire.clone()).expect("deserialise");
+        assert_eq!(asked.ticket_id.as_deref(), Some("t1"));
+        assert_eq!(asked.notice_id, None);
+        assert_eq!(serde_json::to_value(&asked).expect("serialise"), wire);
+        let more = serde_json::json!({ "remind_at": "2026-12-24", "user_id": "u2" });
+        assert!(serde_json::from_value::<CreateReminderRequest>(more).is_err());
     }
 }
