@@ -21,9 +21,14 @@ name?: string,
 /**
  * A new goal; `null` clears it.
  */
-goal?: string | null, start_date?: string, end_date?: string, move_due_ticket_ids?: Array<string>, 
+goal?: string | null, 
 /**
- * The base of the dates that change (step 3.7). A date someone else
- * moved in the meantime is a `409` `ATH-RES-003`.
+ * The story points the sprint aims for, 1 to
+ * `SPRINT_GOAL_POINTS_MAX`; `null` clears them (PLAN-7).
+ */
+goal_points?: number | null, start_date?: string, end_date?: string, move_due_ticket_ids?: Array<string>, 
+/**
+ * The base of every field that changes (step 3.7). One someone else
+ * changed in the meantime is a `409` `ATH-RES-003`.
  */
 expected?: SprintExpected, };

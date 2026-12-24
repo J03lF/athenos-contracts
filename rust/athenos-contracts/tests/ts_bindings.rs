@@ -1551,6 +1551,11 @@ fn limits_ts() -> String {
             SPRINT_NAME_MAX_CHARS,
         ),
         (
+            "SPRINT_GOAL_POINTS_MAX",
+            "The most story points a sprint can aim for; the least is 1.",
+            SPRINT_GOAL_POINTS_MAX as usize,
+        ),
+        (
             "RELEASE_NAME_MAX_CHARS",
             "A release's name.",
             RELEASE_NAME_MAX_CHARS,

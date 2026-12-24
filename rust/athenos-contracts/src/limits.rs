@@ -38,6 +38,10 @@ pub const WORKSPACE_NAME_MAX_CHARS: usize = 100;
 /// A sprint's name.
 pub const SPRINT_NAME_MAX_CHARS: usize = 80;
 
+/// The most story points a sprint can aim for (`goal_points`); the least is
+/// 1, and no goal at all is `null`.
+pub const SPRINT_GOAL_POINTS_MAX: u32 = 10_000;
+
 /// A release's name (stored as a milestone).
 pub const RELEASE_NAME_MAX_CHARS: usize = 80;
 

@@ -1951,6 +1951,10 @@ pub struct UpdateSprintRequest {
     /// A new goal; `null` clears it.
     #[serde(default, skip_serializing_if = "Patch::is_absent")]
     pub goal: Patch<String>,
+    /// The story points the sprint aims for, 1 to
+    /// `SPRINT_GOAL_POINTS_MAX`; `null` clears them (PLAN-7).
+    #[serde(default, skip_serializing_if = "Patch::is_absent")]
+    pub goal_points: Patch<i32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub start_date: Option<NaiveDate>,
@@ -1959,14 +1963,14 @@ pub struct UpdateSprintRequest {
     pub end_date: Option<NaiveDate>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub move_due_ticket_ids: Vec<String>,
-    /// The base of the dates that change (step 3.7). A date someone else
-    /// moved in the meantime is a `409` `ATH-RES-003`.
+    /// The base of every field that changes (step 3.7). One someone else
+    /// changed in the meantime is a `409` `ATH-RES-003`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub expected: Option<SprintExpected>,
 }
 
-/// The dates a sprint edit is based on.
+/// The values a sprint edit is based on.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq, TS)]
 #[serde(deny_unknown_fields)]
 #[ts(export_to = "work/")]
@@ -1976,6 +1980,8 @@ pub struct SprintExpected {
     pub name: Option<String>,
     #[serde(default, skip_serializing_if = "Patch::is_absent")]
     pub goal: Patch<String>,
+    #[serde(default, skip_serializing_if = "Patch::is_absent")]
+    pub goal_points: Patch<i32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub start_date: Option<NaiveDate>,
@@ -2544,6 +2550,31 @@ pub struct FlowMetricsResponse {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    /// A sprint edit that names no points leaves them; `null` clears them,
+    /// for the value and for its base (PLAN-7).
+    #[test]
+    fn a_sprint_edit_tells_no_points_from_points_cleared() {
+        let read = |body: serde_json::Value| {
+            serde_json::from_value::<UpdateSprintRequest>(body).expect("an update")
+        };
+        let rename = read(json!({ "name": "Sprint 9" }));
+        assert_eq!(rename.goal_points, Patch::Absent);
+        assert_eq!(
+            serde_json::to_value(&rename).expect("json"),
+            json!({ "name": "Sprint 9" })
+        );
+        let cleared = json!({ "goal_points": null, "expected": { "goal_points": 34 } });
+        assert_eq!(read(cleared.clone()).goal_points, Patch::Null);
+        assert_eq!(
+            serde_json::to_value(read(cleared.clone())).expect("json"),
+            cleared
+        );
+        assert_eq!(
+            read(json!({ "goal_points": 20 })).goal_points,
+            Patch::Value(20)
+        );
+    }
 
     #[test]
     fn a_ticket_list_is_paged_by_every_filter_and_by_no_scope() {

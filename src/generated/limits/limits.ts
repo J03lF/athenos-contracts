@@ -31,6 +31,9 @@ export const WORKSPACE_NAME_MAX_CHARS = 100;
 /** A sprint's name. */
 export const SPRINT_NAME_MAX_CHARS = 80;
 
+/** The most story points a sprint can aim for; the least is 1. */
+export const SPRINT_GOAL_POINTS_MAX = 10000;
+
 /** A release's name. */
 export const RELEASE_NAME_MAX_CHARS = 80;
 
