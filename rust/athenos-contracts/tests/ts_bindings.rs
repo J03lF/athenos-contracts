@@ -471,11 +471,12 @@ fn render(out: &Path) {
         shared_views::SharedViewListResponse,
         shared_views::CreateSharedViewRequest,
         shared_views::UpdateSharedViewRequest,
-        // snippets and ticket templates (CMP-12)
+        // target times per project (CMP-11)
         sla_targets::SlaTarget,
         sla_targets::ProjectSlaTarget,
         sla_targets::ProjectSlaTargetsResponse,
         sla_targets::SetProjectSlaTargetsRequest,
+        // snippets and ticket templates (CMP-12)
         text_templates::TextTemplateKind,
         text_templates::TextTemplateFields,
         text_templates::TextTemplateResponse,

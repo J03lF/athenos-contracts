@@ -16,7 +16,8 @@
 //!
 //! The first response is a comment of somebody else than the reporter (on
 //! a customer's request: one the customer reads), or the ticket's move into
-//! work; a ticket resolved without one was answered when it was resolved.
+//! work; a ticket resolved before one was answered by that, and a comment
+//! on it later changes nothing.
 //!
 //! Permissions (`crate::policy`): whoever reads the project reads the
 //! targets; `workspace.settings.edit` of its workspace writes. A write on
