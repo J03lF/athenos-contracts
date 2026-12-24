@@ -8,6 +8,16 @@ import type { TicketExpected } from "./TicketExpected";
  * Status and position travel together because that is what the gesture
  * means; splitting them would let a column change persist while the
  * position failed, leaving the card visibly in the wrong place.
+ *
+ * The place is named by the cards shown directly above and below it
+ * (`after`, `before`): a board shows a part of the project (a sprint, a
+ * filter, the pages it has read, several projects), so a number counted
+ * in what it shows means another place in the whole column (DND-1). Both
+ * may be named, and either alone at an end of the column; the one above
+ * decides while it is there. A neighbour that is gone, or that the caller
+ * cannot read, is passed over without a word. With neither (nothing else
+ * shown in the column, a finished column, which is ordered by when work
+ * finished) the ticket keeps the place it has in the project's order.
  */
 export type MoveTicketRequest = { 
 /**
@@ -15,12 +25,22 @@ export type MoveTicketRequest = {
  */
 status: string, 
 /**
- * Zero-based position within the target column, counted after the
- * ticket has been removed from wherever it was. Clamped by the core
- * (a negative index is the top), so a stale view lands the card at an
- * end instead of failing.
+ * The older way to name the place: zero-based within the whole column
+ * of the project, counted after the ticket has been removed from
+ * wherever it was. Clamped by the core (a negative index is the top),
+ * so a stale view lands the card at an end instead of failing. Not
+ * together with `after` or `before`.
  */
-index: number, 
+index?: number, 
+/**
+ * The ticket shown directly above the new place. It may be another
+ * project's of the same workspace (a board of several projects).
+ */
+after?: string, 
+/**
+ * The ticket shown directly below the new place, as `after`.
+ */
+before?: string, 
 /**
  * The base of the column change: `status` as the client saw it. The
  * position needs none (the last drag wins).

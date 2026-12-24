@@ -1479,17 +1479,39 @@ pub struct UpdateTicketStatusRequest {
 /// Status and position travel together because that is what the gesture
 /// means; splitting them would let a column change persist while the
 /// position failed, leaving the card visibly in the wrong place.
+///
+/// The place is named by the cards shown directly above and below it
+/// (`after`, `before`): a board shows a part of the project (a sprint, a
+/// filter, the pages it has read, several projects), so a number counted
+/// in what it shows means another place in the whole column (DND-1). Both
+/// may be named, and either alone at an end of the column; the one above
+/// decides while it is there. A neighbour that is gone, or that the caller
+/// cannot read, is passed over without a word. With neither (nothing else
+/// shown in the column, a finished column, which is ordered by when work
+/// finished) the ticket keeps the place it has in the project's order.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
 #[serde(deny_unknown_fields)]
 #[ts(export_to = "work/")]
 pub struct MoveTicketRequest {
     /// Target column. Same vocabulary as `UpdateTicketStatusRequest.status`.
     pub status: String,
-    /// Zero-based position within the target column, counted after the
-    /// ticket has been removed from wherever it was. Clamped by the core
-    /// (a negative index is the top), so a stale view lands the card at an
-    /// end instead of failing.
-    pub index: i64,
+    /// The older way to name the place: zero-based within the whole column
+    /// of the project, counted after the ticket has been removed from
+    /// wherever it was. Clamped by the core (a negative index is the top),
+    /// so a stale view lands the card at an end instead of failing. Not
+    /// together with `after` or `before`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub index: Option<i64>,
+    /// The ticket shown directly above the new place. It may be another
+    /// project's of the same workspace (a board of several projects).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub after: Option<String>,
+    /// The ticket shown directly below the new place, as `after`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub before: Option<String>,
     /// The base of the column change: `status` as the client saw it. The
     /// position needs none (the last drag wins).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -2984,7 +3006,31 @@ mod tests {
     fn move_accepts_a_negative_index() {
         let req: MoveTicketRequest =
             serde_json::from_value(json!({ "status": "open", "index": -1 })).expect("move");
-        assert_eq!(req.index, -1);
+        assert_eq!(req.index, Some(-1));
+    }
+
+    /// DND-1: the place by the cards around it, or none named at all; an
+    /// older client's body is written back as it came.
+    #[test]
+    fn a_move_names_the_cards_around_its_place() {
+        let body = json!({ "status": "open", "after": "a", "before": "b" });
+        let req: MoveTicketRequest = serde_json::from_value(body.clone()).expect("neighbours");
+        assert_eq!(req.index, None);
+        assert_eq!(req.after.as_deref(), Some("a"));
+        assert_eq!(req.before.as_deref(), Some("b"));
+        assert_eq!(serde_json::to_value(&req).expect("json"), body);
+
+        for body in [
+            json!({ "status": "done" }),
+            json!({ "status": "open", "index": 2 }),
+        ] {
+            let req: MoveTicketRequest = serde_json::from_value(body.clone()).expect("move");
+            assert_eq!(serde_json::to_value(&req).expect("json"), body);
+        }
+        assert!(serde_json::from_value::<MoveTicketRequest>(
+            json!({ "status": "open", "above": "a" })
+        )
+        .is_err());
     }
 
     #[test]
