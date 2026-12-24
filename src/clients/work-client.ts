@@ -76,6 +76,7 @@ import type {
 } from '../payloads/work';
 import type { CreateReminderRequest, InboxNotice } from '../payloads/notices';
 import type { TicketWriteResponse } from '../payloads/status-rules';
+import type { MoveSubtaskRequest, SubtaskOrderResponse } from '../payloads/subtask-order';
 import type { Page, TicketSummary, WorkspaceSprintsQuery } from '../payloads/ticket-list';
 import type { ProjectStatsQuery, ProjectStatsResponse } from '../payloads/project-stats';
 import type { TicketChangesResponse } from '../payloads/ticket-changes';
@@ -537,6 +538,22 @@ export class WorkApiClient {
    */
   rankTicket(id: string, body: RankTicketRequest): Promise<TicketWriteResponse> {
     return this.http.patch<TicketWriteResponse>(`/work/tickets/${id}/rank`, body);
+  }
+  /** The subtasks of a ticket in their own order (DND-20), as far as the reader sees them. */
+  getSubtaskOrder(id: string): Promise<SubtaskOrderResponse> {
+    return this.http
+      .get<ApiEnvelope<SubtaskOrderResponse>>(`/work/tickets/${id}/subtask-order`)
+      .then(unwrap);
+  }
+  /**
+   * A subtask goes directly in front of or after another one of the ticket
+   * `id` (DND-20); no project's order moves. Answers the new order; `409`
+   * when one of the two is not a subtask of it any more.
+   */
+  moveSubtask(id: string, body: MoveSubtaskRequest): Promise<SubtaskOrderResponse> {
+    return this.http
+      .patch<ApiEnvelope<SubtaskOrderResponse>>(`/work/tickets/${id}/subtask-order`, body)
+      .then(unwrap);
   }
   /**
    * Hand a ticket to someone (or nobody). The new assignee counts against

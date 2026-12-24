@@ -33,8 +33,8 @@ use athenos_contracts::{
     docs, edit, favorites, field_assignments, field_definitions, guest_access, integrations, legal,
     limits, listing, mail, notices, notifications, overrides, policy, project_stats, queues,
     release_notes, request_forms, roadmap, roles, search, shared_views, sla_targets, status_rules,
-    teams, text_templates, ticket_changes, ticket_check, ticket_recurrences, ticket_types,
-    time_report, timer, user, work, workflow, workspace,
+    subtask_order, teams, text_templates, ticket_changes, ticket_check, ticket_recurrences,
+    ticket_types, time_report, timer, user, work, workflow, workspace,
 };
 use ts_rs::{Config, TS};
 
@@ -496,6 +496,9 @@ fn render(out: &Path) {
         automations::WaitingReminder,
         automations::ProjectAutomationsResponse,
         automations::UpdateProjectAutomationsRequest,
+        // the order of a ticket's subtasks (DND-20)
+        subtask_order::SubtaskOrderResponse,
+        subtask_order::MoveSubtaskRequest,
         // favourites (G-089)
         favorites::FavoriteKind,
         favorites::FavoriteResponse,

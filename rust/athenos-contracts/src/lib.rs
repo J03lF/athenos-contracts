@@ -45,6 +45,7 @@ pub mod search;
 pub mod shared_views;
 pub mod sla_targets;
 pub mod status_rules;
+pub mod subtask_order;
 pub mod teams;
 pub mod text_templates;
 pub mod ticket_changes;

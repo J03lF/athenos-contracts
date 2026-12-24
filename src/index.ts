@@ -34,6 +34,7 @@ export * from './payloads/notifications';
 export * from './payloads/release-notes';
 export * from './payloads/request-forms';
 export * from './payloads/status-rules';
+export * from './payloads/subtask-order';
 export * from './payloads/search';
 export * from './payloads/ticket-check';
 export * from './payloads/calendar';
