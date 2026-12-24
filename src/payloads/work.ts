@@ -75,6 +75,7 @@ export type { ProjectReportQuery } from '../generated/work/ProjectReportQuery';
 export type { ProjectReportResponse } from '../generated/work/ProjectReportResponse';
 export type { ProjectResponse } from '../generated/work/ProjectResponse';
 export type { ProjectStatus } from '../generated/work/ProjectStatus';
+export type { ProjectTab } from '../generated/work/ProjectTab';
 export type { PurgedTicketResponse } from '../generated/work/PurgedTicketResponse';
 export type { PurgedProjectResponse } from '../generated/work/PurgedProjectResponse';
 export type { ReportScopeResponse } from '../generated/work/ReportScopeResponse';

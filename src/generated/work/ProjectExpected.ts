@@ -2,6 +2,7 @@
 import type { ProjectHealth } from "./ProjectHealth";
 import type { ProjectHealthMode } from "./ProjectHealthMode";
 import type { ProjectStatus } from "./ProjectStatus";
+import type { ProjectTab } from "./ProjectTab";
 
 /**
  * The base of a project edit: the values the client saw, per field it
@@ -12,4 +13,8 @@ export type ProjectExpected = { name?: string, description?: string | null, colo
  * The mode seen. Setting the health by hand or switching back to
  * `auto` changes the mode, so its base goes with either.
  */
-health_mode?: ProjectHealthMode, status?: ProjectStatus, lead_id?: string | null, default_team_id?: string | null, };
+health_mode?: ProjectHealthMode, status?: ProjectStatus, lead_id?: string | null, default_team_id?: string | null, 
+/**
+ * The hidden tabs seen, as the project answered them; `[]`: none.
+ */
+hidden_tabs?: Array<ProjectTab>, };

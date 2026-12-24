@@ -2,6 +2,7 @@
 import type { ProjectHealth } from "./ProjectHealth";
 import type { ProjectHealthMode } from "./ProjectHealthMode";
 import type { ProjectStatus } from "./ProjectStatus";
+import type { ProjectTab } from "./ProjectTab";
 
 /**
  * A project, as every `/work/projects` route returns it.
@@ -74,4 +75,11 @@ version: number, created_at: string, updated_at: string,
  * [`crate::limits::AVATAR_MAX_BYTES`], the `AVATAR_REASON_*` of a
  * refusal).
  */
-picture_url: string | null, };
+picture_url: string | null, 
+/**
+ * The tabs this project's tab bar leaves out (LOOK-16), each once and in
+ * the bar's order; empty shows every tab, and so does a core older than
+ * the field. Only the tab goes: what it shows stays, stays reachable by
+ * its address and comes back with it.
+ */
+hidden_tabs: Array<ProjectTab>, };

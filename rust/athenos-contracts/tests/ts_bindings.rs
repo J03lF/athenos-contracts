@@ -152,6 +152,7 @@ fn render(out: &Path) {
         work::TicketPriority,
         work::ProjectHealth,
         work::ProjectStatus,
+        work::ProjectTab,
         work::SprintStatus,
         work::MilestoneStatus,
         work::LinkRelation,

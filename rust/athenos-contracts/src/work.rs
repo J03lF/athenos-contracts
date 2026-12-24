@@ -106,6 +106,25 @@ pub enum ProjectStatus {
     Archived,
 }
 
+/// The tabs of a project its team may do without (LOOK-16): a project can
+/// hide them from its tab bar, for everybody in it alike. The overview, the
+/// tickets and the settings are always there, so they have no name here.
+/// Ordered as the tab bar shows them; `releases` is the milestones' tab.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, ToSchema, TS,
+)]
+#[serde(rename_all = "snake_case")]
+#[ts(export_to = "work/")]
+pub enum ProjectTab {
+    Board,
+    Backlog,
+    Roadmap,
+    Releases,
+    Sprints,
+    Reports,
+    Members,
+}
+
 /// The code of the `409` a write into an archived project answers.
 pub const PROJECT_ARCHIVED_CODE: &str = "ATH-RES-004";
 
@@ -458,6 +477,12 @@ pub struct ProjectResponse {
     /// refusal).
     #[serde(default)]
     pub picture_url: Option<String>,
+    /// The tabs this project's tab bar leaves out (LOOK-16), each once and in
+    /// the bar's order; empty shows every tab, and so does a core older than
+    /// the field. Only the tab goes: what it shows stays, stays reachable by
+    /// its address and comes back with it.
+    #[serde(default)]
+    pub hidden_tabs: Vec<ProjectTab>,
 }
 
 /// `picture_url` of `project_id`'s picture with `sha256` (lower-case hex,
@@ -528,6 +553,11 @@ pub struct UpdateProjectRequest {
     /// A team of the project's workspace; `null`: none.
     #[serde(default, skip_serializing_if = "Patch::is_absent")]
     pub default_team_id: Patch<String>,
+    /// The tabs the tab bar leaves out, all of them (LOOK-16); `[]` shows
+    /// every tab. Order and repeats do not matter.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub hidden_tabs: Option<Vec<ProjectTab>>,
     /// Per changed field, the value the change is based on (step 3.7). A
     /// field whose stored value differs is a `409` `ATH-RES-003`; the other
     /// fields of the project are not touched either way.
@@ -564,6 +594,10 @@ pub struct ProjectExpected {
     pub lead_id: Patch<String>,
     #[serde(default, skip_serializing_if = "Patch::is_absent")]
     pub default_team_id: Patch<String>,
+    /// The hidden tabs seen, as the project answered them; `[]`: none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub hidden_tabs: Option<Vec<ProjectTab>>,
 }
 
 /// `PATCH /work/projects/:id/custom-values` and
@@ -2542,6 +2576,52 @@ mod tests {
             project_picture_url("p", &sha),
             format!("/work/projects/p/picture?v={sha}")
         );
+    }
+
+    /// The tabs a project hides (LOOK-16): a project from a core older than
+    /// them shows every tab, a patch that does not name them says nothing,
+    /// `[]` shows them all again, and a tab nobody may hide is refused.
+    #[test]
+    fn a_projects_hidden_tabs_read_and_write() {
+        let older = json!({
+            "id": "p", "workspace_id": "w", "key": "WEB", "name": "Web",
+            "description": null, "color": null, "health": "on_track",
+            "health_mode": "auto", "health_set_by": null, "health_set_at": null,
+            "progress": 0.0, "lead_id": null, "default_team_id": null,
+            "created_by": null, "status": "active", "custom_values": {},
+            "version": 3, "created_at": "2026-12-16T00:00:00Z",
+            "updated_at": "2026-12-16T00:00:00Z"
+        });
+        let project: ProjectResponse = serde_json::from_value(older).unwrap();
+        assert_eq!(project.hidden_tabs, vec![]);
+        let hides = ProjectResponse {
+            hidden_tabs: vec![ProjectTab::Backlog, ProjectTab::Sprints],
+            ..project
+        };
+        let wire = serde_json::to_value(&hides).unwrap();
+        assert_eq!(wire["hidden_tabs"], json!(["backlog", "sprints"]));
+        assert_eq!(
+            serde_json::from_value::<ProjectResponse>(wire).unwrap(),
+            hides
+        );
+
+        let unsaid = serde_json::to_value(UpdateProjectRequest::default()).unwrap();
+        assert_eq!(unsaid, json!({}));
+        let all: UpdateProjectRequest = serde_json::from_value(json!({
+            "hidden_tabs": [], "expected": { "hidden_tabs": ["reports"] }
+        }))
+        .unwrap();
+        assert_eq!(all.hidden_tabs, Some(vec![]));
+        assert_eq!(
+            all.expected.unwrap().hidden_tabs,
+            Some(vec![ProjectTab::Reports])
+        );
+        for always_there in ["overview", "tickets", "settings"] {
+            assert!(serde_json::from_value::<UpdateProjectRequest>(
+                json!({ "hidden_tabs": [always_there] })
+            )
+            .is_err());
+        }
     }
 
     /// A project from a core older than the picture has no `picture_url`:

@@ -3,6 +3,7 @@ import type { ProjectExpected } from "./ProjectExpected";
 import type { ProjectHealth } from "./ProjectHealth";
 import type { ProjectHealthMode } from "./ProjectHealthMode";
 import type { ProjectStatus } from "./ProjectStatus";
+import type { ProjectTab } from "./ProjectTab";
 
 /**
  * `PATCH /work/projects/:id`.
@@ -38,6 +39,11 @@ lead_id?: string | null,
  * A team of the project's workspace; `null`: none.
  */
 default_team_id?: string | null, 
+/**
+ * The tabs the tab bar leaves out, all of them (LOOK-16); `[]` shows
+ * every tab. Order and repeats do not matter.
+ */
+hidden_tabs?: Array<ProjectTab>, 
 /**
  * Per changed field, the value the change is based on (step 3.7). A
  * field whose stored value differs is a `409` `ATH-RES-003`; the other
