@@ -33,7 +33,7 @@ use athenos_contracts::{
     field_assignments, field_definitions, guest_access, integrations, legal, limits, listing, mail,
     notices, notifications, overrides, policy, project_stats, queues, release_notes, request_forms,
     roadmap, roles, search, shared_views, status_rules, teams, text_templates, ticket_changes,
-    ticket_check, ticket_types, timer, user, work, workflow, workspace,
+    ticket_check, ticket_recurrences, ticket_types, timer, user, work, workflow, workspace,
 };
 use ts_rs::{Config, TS};
 
@@ -463,6 +463,11 @@ fn render(out: &Path) {
         text_templates::TextTemplateListResponse,
         text_templates::CreateTextTemplateRequest,
         text_templates::UpdateTextTemplateRequest,
+        // repeating tickets (CMP-9)
+        ticket_recurrences::TicketRecurrencePause,
+        ticket_recurrences::TicketRecurrenceResponse,
+        ticket_recurrences::TicketRecurrenceStateResponse,
+        ticket_recurrences::SetTicketRecurrenceRequest,
         // favourites (G-089)
         favorites::FavoriteKind,
         favorites::FavoriteResponse,

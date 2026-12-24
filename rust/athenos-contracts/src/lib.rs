@@ -46,6 +46,7 @@ pub mod teams;
 pub mod text_templates;
 pub mod ticket_changes;
 pub mod ticket_check;
+pub mod ticket_recurrences;
 pub mod ticket_types;
 pub mod timer;
 pub mod user;
