@@ -44,7 +44,7 @@ use crate::workspace::WorkspaceMemberRole;
 
 /// The rules' revision. Bumped whenever a verdict in the matrix changes
 /// (`tests/policy_matrix.rs` keeps the history).
-pub const POLICY_REVISION: u32 = 12;
+pub const POLICY_REVISION: u32 = 13;
 
 /// The most an open link may grant (J6). Admins and owners are invited by
 /// email only: a forwarded link must not hand out the workspace.
@@ -117,6 +117,12 @@ pub enum Permission {
     /// Edit or delete other people's time entries.
     #[serde(rename = "time.moderate")]
     TimeModerate,
+    /// Read and export how long everybody worked (PLAN-10). A right of its
+    /// own, of owners and admins alone until they tick it: no preset, no
+    /// platform operator's extra ([`PLATFORM_MEMBER_EXTRA`]) and no
+    /// override (`crate::overrides::WORKSPACE_OVERRIDABLE`) holds it.
+    #[serde(rename = "time.report")]
+    TimeReport,
     // Sprints & releases
     /// Put a ticket into a sprint or a release (replaces the workspace
     /// setting `ticket_planning`, E8).
@@ -164,7 +170,7 @@ pub enum PermissionGroup {
 
 impl Permission {
     /// Every permission, in the editor's order.
-    pub const ALL: [Permission; 30] = [
+    pub const ALL: [Permission; 31] = [
         Permission::LabelsManage,
         Permission::TicketTypesManage,
         Permission::FieldsManage,
@@ -186,6 +192,7 @@ impl Permission {
         Permission::CommentModerate,
         Permission::TimeLog,
         Permission::TimeModerate,
+        Permission::TimeReport,
         Permission::TicketPlan,
         Permission::ProjectPlan,
         Permission::DocCreate,
@@ -231,6 +238,7 @@ impl Permission {
             Permission::InviteCreate => 27,
             Permission::InviteManage => 28,
             Permission::MembersRolesAssign => 29,
+            Permission::TimeReport => 30,
         }
     }
 
@@ -258,6 +266,7 @@ impl Permission {
             Permission::CommentModerate => "comment.moderate",
             Permission::TimeLog => "time.log",
             Permission::TimeModerate => "time.moderate",
+            Permission::TimeReport => "time.report",
             Permission::TicketPlan => "ticket.plan",
             Permission::ProjectPlan => "project.plan",
             Permission::DocCreate => "doc.create",
@@ -296,7 +305,8 @@ impl Permission {
             | Permission::CommentCreate
             | Permission::CommentModerate
             | Permission::TimeLog
-            | Permission::TimeModerate => PermissionGroup::Tickets,
+            | Permission::TimeModerate
+            | Permission::TimeReport => PermissionGroup::Tickets,
             Permission::TicketPlan | Permission::ProjectPlan => PermissionGroup::Planning,
             Permission::DocCreate
             | Permission::DocWrite
@@ -439,11 +449,13 @@ pub const GUEST_CEILING: PermissionSet =
 /// The content rights a platform operator or admin keeps as a member of
 /// any role of tier `member` (E7, J1): everything but governance, which is
 /// the workspace's own owners' and admins' — inviting and handing out
-/// roles included.
+/// roles included — and how long its people worked (PLAN-10), which is no
+/// content and nobody's outside it.
 pub const PLATFORM_MEMBER_EXTRA: PermissionSet = PermissionSet::ALL
     .without(Permission::InviteCreate)
     .without(Permission::InviteManage)
-    .without(Permission::MembersRolesAssign);
+    .without(Permission::MembersRolesAssign)
+    .without(Permission::TimeReport);
 
 /// The permissions that make a role read as "manager" in the derived
 /// [`Standing`] (a display, no rule reads it).
@@ -725,6 +737,11 @@ pub enum Action {
     /// Edit or delete other people's time entries.
     #[serde(rename = "time.moderate")]
     TimeModerate,
+    /// Read everybody's booked time in the report, its numbers and its
+    /// export (PLAN-10); without it they answer the caller's own. A
+    /// ticket's own bookings are `workspace.read`, as before.
+    #[serde(rename = "time.report")]
+    TimeReport,
     /// Have a draft checked and record what one did with the suggestions
     /// (ticket check, revision 2).
     #[serde(rename = "ticket.check")]
@@ -807,7 +824,7 @@ pub enum Fact {
 
 impl Action {
     /// Every action, in wire order.
-    pub const ALL: [Action; 52] = [
+    pub const ALL: [Action; 53] = [
         Action::AdminAccess,
         Action::WorkspaceCreate,
         Action::SlaRead,
@@ -846,6 +863,7 @@ impl Action {
         Action::TimeEdit,
         Action::TimeDelete,
         Action::TimeModerate,
+        Action::TimeReport,
         Action::TicketCheck,
         Action::TicketPlan,
         Action::EventCreate,
@@ -905,6 +923,7 @@ impl Action {
             Action::TimeEdit => "time.edit",
             Action::TimeDelete => "time.delete",
             Action::TimeModerate => "time.moderate",
+            Action::TimeReport => "time.report",
             Action::TicketCheck => "ticket.check",
             Action::TicketPlan => "ticket.plan",
             Action::EventCreate => "event.create",
@@ -922,7 +941,9 @@ impl Action {
 
     pub const fn kind(self) -> ActionKind {
         match self {
-            Action::AdminAccess | Action::SlaRead | Action::WorkspaceRead => ActionKind::Read,
+            Action::AdminAccess | Action::SlaRead | Action::WorkspaceRead | Action::TimeReport => {
+                ActionKind::Read
+            }
             _ => ActionKind::Write,
         }
     }
@@ -1141,6 +1162,9 @@ pub const fn requires(action: Action) -> Need {
             any: Gate::Needs(P::TimeModerate),
         },
         Action::TimeModerate => Need::One(P::TimeModerate),
+        // How long the others worked is personal: a tick of its own, not
+        // "Fremde Zeiten bearbeiten" (PLAN-10).
+        Action::TimeReport => Need::One(P::TimeReport),
         Action::TicketCheck => Need::One(P::TicketCheck),
         Action::EventCreate | Action::EventEdit => Need::One(P::EventWrite),
         Action::EventDelete => Need::OwnOrAny {
@@ -2092,7 +2116,7 @@ mod tests {
                 serde_json::from_value(serde_json::json!(action.as_str())).expect("parse");
             assert_eq!(back, action);
         }
-        assert_eq!(seen.len(), 52);
+        assert_eq!(seen.len(), 53);
     }
 
     #[test]

@@ -27,7 +27,8 @@
 //! §3 column "Ü"): a project takes the project, ticket, time and planning
 //! rights; a docs area the docs rights; the workspace only team targets
 //! (a role's workspace-wide value is its tick) and every right but
-//! inviting, watching and commenting. Inviting stays a role's tick only.
+//! inviting, watching, commenting and reading everybody's booked time.
+//! Inviting and that report stay a role's tick only.
 //!
 //! The function is pure: the core resolves with masks from an epoch-keyed
 //! cache (no statement on the hot path); the web runs the TypeScript port
@@ -119,12 +120,14 @@ pub const DOC_COLLECTION_OVERRIDABLE: PermissionSet = PermissionSet::of(&[
 ]);
 
 /// What a team's workspace-wide override may name: every right but
-/// inviting and handing out roles (a role's tick only) and watching and
-/// commenting (per project only, §3).
+/// inviting, handing out roles and reading everybody's booked time
+/// (PLAN-10), which are a role's tick only, and watching and commenting
+/// (per project only, §3).
 pub const WORKSPACE_OVERRIDABLE: PermissionSet = PermissionSet::ALL
     .without(Permission::InviteCreate)
     .without(Permission::InviteManage)
     .without(Permission::MembersRolesAssign)
+    .without(Permission::TimeReport)
     .without(Permission::TicketWatch)
     .without(Permission::CommentCreate);
 
@@ -1037,7 +1040,7 @@ mod tests {
         assert!(!OverridePlace::DocCollection
             .overridable()
             .contains(P::TicketEdit));
-        for p in [P::InviteCreate, P::InviteManage] {
+        for p in [P::InviteCreate, P::InviteManage, P::TimeReport] {
             for place in OverridePlace::ALL {
                 assert!(!p.overridable_at(place), "{p:?} at {place:?}");
             }

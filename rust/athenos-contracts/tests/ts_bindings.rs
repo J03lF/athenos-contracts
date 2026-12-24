@@ -33,7 +33,8 @@ use athenos_contracts::{
     field_assignments, field_definitions, guest_access, integrations, legal, limits, listing, mail,
     notices, notifications, overrides, policy, project_stats, queues, release_notes, request_forms,
     roadmap, roles, search, shared_views, status_rules, teams, text_templates, ticket_changes,
-    ticket_check, ticket_recurrences, ticket_types, timer, user, work, workflow, workspace,
+    ticket_check, ticket_recurrences, ticket_types, time_report, timer, user, work, workflow,
+    workspace,
 };
 use ts_rs::{Config, TS};
 
@@ -268,6 +269,17 @@ fn render(out: &Path) {
         work::MyWorkLogResponse,
         work::MyWorkLogsMeta,
         work::MyWorkLogsPage,
+        // the time report (PLAN-10)
+        time_report::TimeReportPeople,
+        time_report::TimeReportSummaryQuery,
+        time_report::TimeReportSummaryRow,
+        time_report::TimeReportProject,
+        time_report::TimeReportPerson,
+        time_report::TimeReportSummary,
+        time_report::TimeReportEntriesQuery,
+        time_report::TimeReportEntry,
+        time_report::TimeReportEntriesMeta,
+        time_report::TimeReportEntriesPage,
         work::BurndownPointResponse,
         work::ReportScopeResponse,
         work::VelocityEntryResponse,

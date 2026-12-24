@@ -16,6 +16,10 @@ import type {
   WorkLogResponse,
   MyWorkLogsPage,
   MyWorkLogsQuery,
+  TimeReportEntriesPage,
+  TimeReportEntriesQuery,
+  TimeReportSummary,
+  TimeReportSummaryQuery,
   ProjectReportResponse,
   FlowMetricsResponse,
   DeletedTicketResponse,
@@ -711,6 +715,41 @@ export class WorkApiClient {
     if (query.cursor) params.set('cursor', query.cursor);
     return this.http.get<MyWorkLogsPage>(
       `/work/workspaces/${encodeURIComponent(workspaceId)}/worklogs/mine?${params.toString()}`,
+      { signal: init.signal },
+    );
+  }
+  /**
+   * The minutes per project and person in `[from, to)` (PLAN-10).
+   * `people` says whose: everybody's with `time.report`, else the caller's.
+   */
+  getTimeReport(
+    workspaceId: string,
+    query: TimeReportSummaryQuery,
+    init: RequestOptions = {},
+  ): Promise<TimeReportSummary> {
+    const params = new URLSearchParams({ from: query.from, to: query.to });
+    return this.http.get<TimeReportSummary>(
+      `/work/workspaces/${encodeURIComponent(workspaceId)}/worklogs/summary?${params.toString()}`,
+      { signal: init.signal },
+    );
+  }
+  /**
+   * The bookings behind {@link getTimeReport}, newest start first, a page
+   * at a time: pass the page before's `meta.next_cursor` as `cursor`.
+   * `user_ids` naming anybody but the caller needs `time.report` (403).
+   */
+  listTimeReportEntries(
+    workspaceId: string,
+    query: TimeReportEntriesQuery,
+    init: RequestOptions = {},
+  ): Promise<TimeReportEntriesPage> {
+    const params = new URLSearchParams({ from: query.from, to: query.to });
+    if (query.project_ids) params.set('project_ids', query.project_ids);
+    if (query.user_ids) params.set('user_ids', query.user_ids);
+    if (query.limit != null) params.set('limit', String(query.limit));
+    if (query.cursor) params.set('cursor', query.cursor);
+    return this.http.get<TimeReportEntriesPage>(
+      `/work/workspaces/${encodeURIComponent(workspaceId)}/worklogs/entries?${params.toString()}`,
       { signal: init.signal },
     );
   }

@@ -26,6 +26,7 @@ export const PERMISSIONS: ReadonlyArray<{ permission: Permission; group: Permiss
   { permission: 'comment.moderate', group: 'tickets', guest: false, effective: true },
   { permission: 'time.log', group: 'tickets', guest: false, effective: true },
   { permission: 'time.moderate', group: 'tickets', guest: false, effective: true },
+  { permission: 'time.report', group: 'tickets', guest: false, effective: true },
   { permission: 'ticket.plan', group: 'planning', guest: false, effective: true },
   { permission: 'project.plan', group: 'planning', guest: false, effective: true },
   { permission: 'doc.create', group: 'docs', guest: false, effective: true },
@@ -61,7 +62,7 @@ export const ROLE_PRESETS: Readonly<Record<RolePreset, ReadonlyArray<Permission>
 };
 
 /** The rules' revision (`POLICY_REVISION`): what this package's matrix was made with. */
-export const POLICY_REVISION = 12;
+export const POLICY_REVISION = 13;
 
 /** The longest role name, in characters. */
 export const ROLE_MAX_NAME_CHARS = 40;

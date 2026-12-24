@@ -48,6 +48,7 @@ pub mod ticket_changes;
 pub mod ticket_check;
 pub mod ticket_recurrences;
 pub mod ticket_types;
+pub mod time_report;
 pub mod timer;
 pub mod user;
 pub mod work;

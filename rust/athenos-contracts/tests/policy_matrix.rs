@@ -53,6 +53,11 @@ use athenos_contracts::workspace::WorkspaceMemberRole as R;
 ///
 /// 12: deleting a project into the trash (G-047) — `project.delete`,
 /// governance like `workspace.settings.edit`; no other verdict moved.
+///
+/// 13: the time report (PLAN-10) — `time.report`, a read on a tick of its
+/// own that no preset, no platform operator and no override holds: owners
+/// and admins until they tick it. "Every permission there is" now has it,
+/// no other verdict moved.
 const RECORDED: &[(u32, &str)] = &[
     (1, "61b199d11696ad0c"),
     (2, "aaa9fb11da7f0950"),
@@ -66,6 +71,7 @@ const RECORDED: &[(u32, &str)] = &[
     (10, "3ec305f9f6d68439"),
     (11, "db5ab3c5621567a2"),
     (12, "0e20fef78af16b32"),
+    (13, "0960bd4b74996993"),
 ];
 
 /// Subjects, in the table's column order.
@@ -131,6 +137,10 @@ const TABLE: &[(Action, [Cell; 16])] = &[
     (Action::TicketPlan,           [Y,   Y,   Y,   N,   Y,   Y,   N,   N,   N,   Y,   N,   Y,   N,   N,   N,   N]),
     (Action::CommentModerate,      [Y,   Y,   N,   N,   Y,   Y,   N,   N,   N,   N,   N,   Y,   N,   N,   N,   N]),
     (Action::TimeModerate,         [Y,   Y,   N,   N,   Y,   Y,   N,   N,   N,   N,   N,   Y,   N,   N,   N,   N]),
+    // PLAN-10: how long everybody worked is the owners' and admins' alone
+    // until a role is given the tick; not a platform operator's (`OpM`,
+    // `AdM`) and not the Product Owner's.
+    (Action::TimeReport,           [Y,   Y,   N,   N,   N,   N,   N,   N,   N,   N,   N,   N,   N,   N,   N,   N]),
     (Action::TeamsMemberRemove,    [Y,   Y,   Slf, Slf, Y,   Y,   Slf, Slf, N,   Slf, Slf, Y,   Slf, Slf, Slf, N]),
     // E5: "Mitglied" no longer creates projects; Developer neither.
     (Action::ProjectCreate,        [Y,   Y,   N,   N,   Y,   Y,   N,   N,   N,   N,   N,   Y,   N,   N,   N,   N]),
@@ -932,12 +942,14 @@ fn the_policy_revision_matches_the_recorded_matrix() {
 // ---------------------------------------------------------------------------
 
 mod overrides {
+    use athenos_contracts::auth::UserRole;
     use athenos_contracts::overrides::{
         resolve, resolve_traced, LevelMasks, OverrideLevel, OverrideMasks, OverridePlace,
         OverrideTarget, TeamOverrideMasks,
     };
     use athenos_contracts::policy::{
-        Permission, PermissionSet, PermissionSource, RolePreset, GUEST_CEILING, MEMBER_DEFAULT,
+        allows, Action, Facts, Membership, Permission, PermissionSet, PermissionSource, RolePreset,
+        Subject, GUEST_CEILING, MEMBER_DEFAULT, PLATFORM_MEMBER_EXTRA,
     };
     use athenos_contracts::workspace::WorkspaceMemberRole as R;
 
@@ -1009,6 +1021,63 @@ mod overrides {
         assert!(!got.contains(Permission::TicketEdit));
         assert!(!got.contains(Permission::ProjectCreate));
         assert_eq!(resolve(R::Member, MEMBER_DEFAULT, &[]), MEMBER_DEFAULT);
+    }
+
+    /// Everybody's booked time (PLAN-10) is the owners' and admins' until
+    /// they tick it on a role: nothing hands it out along the way — no
+    /// template, no fresh workspace's role, no platform role, no override
+    /// at any place, and no guest ever.
+    #[test]
+    fn escalation_everybodys_time_is_a_tick_and_nothing_else() {
+        let report = Permission::TimeReport;
+        for (name, set) in [
+            ("member default", MEMBER_DEFAULT),
+            ("platform extra", PLATFORM_MEMBER_EXTRA),
+            ("guest ceiling", GUEST_CEILING),
+        ] {
+            assert!(!set.contains(report), "{name}");
+        }
+        for preset in RolePreset::ALL {
+            assert!(!preset.permissions().contains(report), "{preset:?}");
+        }
+        for place in OverridePlace::ALL {
+            assert!(!report.overridable_at(place), "{place:?}");
+        }
+        // Whoever may change others' bookings may still not read the
+        // report, and the tick alone changes nobody's booking.
+        let held = |tier, permissions| {
+            Subject::new(UserRole::User, Some(Membership::new(tier, permissions)))
+        };
+        let moderator = held(R::Member, MEMBER_DEFAULT.with(Permission::TimeModerate));
+        assert!(!allows(&moderator, Action::TimeReport, &Facts::NONE));
+        let reporter = held(R::Member, MEMBER_DEFAULT.with(report));
+        assert!(allows(&reporter, Action::TimeReport, &Facts::NONE));
+        assert!(!allows(&reporter, Action::TimeEdit, &Facts::NONE));
+        assert!(!allows(&reporter, Action::TimeDelete, &Facts::NONE));
+        // A guest whose stored mask holds it by hand still does not.
+        let guest = held(R::Guest, MEMBER_DEFAULT.with(report));
+        assert!(!allows(&guest, Action::TimeReport, &Facts::NONE));
+        // Who hands out roles without holding it hands out none with it.
+        let giver = held(
+            R::Member,
+            PLATFORM_MEMBER_EXTRA.with(Permission::MembersRolesAssign),
+        );
+        let give = |grants| Facts {
+            target_role: Some(R::Member),
+            granted_role: Some(R::Member),
+            granted_grants: Some(grants),
+            ..Facts::NONE
+        };
+        assert!(allows(
+            &giver,
+            Action::MembersRolesAssign,
+            &give(MEMBER_DEFAULT)
+        ));
+        assert!(!allows(
+            &giver,
+            Action::MembersRolesAssign,
+            &give(MEMBER_DEFAULT.with(report))
+        ));
     }
 
     #[test]

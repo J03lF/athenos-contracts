@@ -53,6 +53,18 @@ export type { MyWorkLogResponse } from '../generated/work/MyWorkLogResponse';
 export type { MyWorkLogsMeta } from '../generated/work/MyWorkLogsMeta';
 export type { MyWorkLogsPage } from '../generated/work/MyWorkLogsPage';
 export type { MyWorkLogsQuery } from '../generated/work/MyWorkLogsQuery';
+// The time report (PLAN-10): `GET /work/workspaces/:id/worklogs/summary`
+// and `/worklogs/entries`.
+export type { TimeReportEntriesMeta } from '../generated/work/TimeReportEntriesMeta';
+export type { TimeReportEntriesPage } from '../generated/work/TimeReportEntriesPage';
+export type { TimeReportEntriesQuery } from '../generated/work/TimeReportEntriesQuery';
+export type { TimeReportEntry } from '../generated/work/TimeReportEntry';
+export type { TimeReportPeople } from '../generated/work/TimeReportPeople';
+export type { TimeReportPerson } from '../generated/work/TimeReportPerson';
+export type { TimeReportProject } from '../generated/work/TimeReportProject';
+export type { TimeReportSummary } from '../generated/work/TimeReportSummary';
+export type { TimeReportSummaryQuery } from '../generated/work/TimeReportSummaryQuery';
+export type { TimeReportSummaryRow } from '../generated/work/TimeReportSummaryRow';
 export type { RankTicketRequest } from '../generated/work/RankTicketRequest';
 export type { MoveTicketProjectRequest } from '../generated/work/MoveTicketProjectRequest';
 export type { MoveTicketProjectResponse } from '../generated/work/MoveTicketProjectResponse';
