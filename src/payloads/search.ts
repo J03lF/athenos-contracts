@@ -4,6 +4,7 @@
  * Generated from `rust/athenos-contracts/src/search.rs` by ts-rs. Highlights
  * are `TextPart`s, never markup; secrets in tickets come back masked as `***`.
  */
+export type { CommentSearchMatch } from '../generated/search/CommentSearchMatch';
 export type { DocSearchHit } from '../generated/search/DocSearchHit';
 export type { FacetCount } from '../generated/search/FacetCount';
 export type { SearchHitKind } from '../generated/search/SearchHitKind';

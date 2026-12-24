@@ -7,6 +7,9 @@
 //! live docs (title above body) as a separate list. Filters and facet
 //! counts are computed by the server in the same statement.
 //!
+//! A ticket is also found by what its comments say (CMP-8), behind the
+//! tickets that say it themselves, once, with its best comment.
+//!
 //! Highlights travel as parts (`TextPart`), never as markup: the client
 //! renders `hit` parts as it likes. A secret shape in a ticket (keys,
 //! tokens, passwords, URL credentials) is masked as `***` in titles and
@@ -16,6 +19,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 use utoipa::ToSchema;
 
+use crate::request_forms::CommentVisibility;
 use crate::work::TicketPriority;
 
 /// Query of `GET /work/workspaces/:workspace_id/search`. Lists are
@@ -77,6 +81,23 @@ pub struct TextPart {
     pub hit: bool,
 }
 
+/// The comment a ticket was found by (CMP-8).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema, TS)]
+#[ts(export_to = "search/")]
+pub struct CommentSearchMatch {
+    pub id: String,
+    /// Who wrote it; nobody's id when `from_customer`.
+    pub author_id: String,
+    pub created_at: String,
+    /// `customer`: the ticket's customer reads the comment too (CMP-7).
+    pub visibility: CommentVisibility,
+    /// The customer wrote it.
+    pub from_customer: bool,
+    /// About 180 characters of its text around the first match, `…` where
+    /// cut, secrets masked. Plain text: a mention reads `@Name`.
+    pub snippet: Vec<TextPart>,
+}
+
 /// One ticket found.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema, TS)]
 #[ts(export_to = "search/")]
@@ -110,6 +131,12 @@ pub struct TicketSearchHit {
     pub score: f64,
     /// The query was this ticket's key.
     pub matched_key: bool,
+    /// The comment that holds the words, where neither the key nor the
+    /// ticket's own text does: the best one, the newest of equal ones.
+    /// Absent for every other hit, and from a core before CMP-8.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub comment: Option<CommentSearchMatch>,
 }
 
 /// One doc (live page) found.
@@ -183,5 +210,30 @@ mod tests {
             serde_json::json!({ "q": "x", "workspace_id": "w" })
         )
         .is_err());
+    }
+
+    /// CMP-8 is additive: an older core's hit reads, and a hit found by its
+    /// own text names no comment, not `null`.
+    #[test]
+    fn a_hit_names_a_comment_only_when_one_found_it() {
+        let hit = serde_json::json!({
+            "kind": "ticket", "id": "t", "project_id": "p", "key": "WEB-1", "sequence": 1,
+            "title": "Login", "title_parts": [], "snippet": [], "status": "open",
+            "status_category": "open", "ticket_type": "bug", "priority": "low",
+            "assignee_id": null, "updated_at": "2026-12-24T08:00:00Z", "score": 1.0,
+            "matched_key": false
+        });
+        let read: TicketSearchHit = serde_json::from_value(hit.clone()).unwrap();
+        assert_eq!(read.comment, None);
+        assert_eq!(serde_json::to_value(&read).unwrap(), hit);
+
+        let mut found = hit;
+        found["comment"] = serde_json::json!({
+            "id": "c", "author_id": "u", "created_at": "2026-12-24T07:00:00Z",
+            "visibility": "customer", "from_customer": true,
+            "snippet": [{ "text": "Winterverkauf", "hit": true }]
+        });
+        let read: TicketSearchHit = serde_json::from_value(found.clone()).unwrap();
+        assert_eq!(serde_json::to_value(&read).unwrap(), found);
     }
 }

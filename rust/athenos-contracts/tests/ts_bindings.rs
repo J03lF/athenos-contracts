@@ -730,6 +730,7 @@ fn render(out: &Path) {
         status_rules::StatusWipCount,
         status_rules::WipCountsResponse,
         // search (3.9)
+        search::CommentSearchMatch,
         search::SearchTicketsQuery,
         search::TextPart,
         search::TicketSearchHit,
