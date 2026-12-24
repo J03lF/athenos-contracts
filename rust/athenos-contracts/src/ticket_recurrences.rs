@@ -27,11 +27,20 @@
 //! gets a ticket, the others none.
 //!
 //! A new ticket is created by whoever set the recurrence last (`set_by`),
-//! with the rights they have on that day. When the person is gone, may not
-//! do it any more, the project is archived, or the original could not be
+//! with the rights they have on that day and within their quotas: what a
+//! full quota holds back comes later. When the person is gone, may not do
+//! it any more, the project is archived, or the original could not be
 //! created as it is, the recurrence pauses ([`TicketRecurrencePause`]);
 //! setting it again goes on from the next day of the rule. While the
-//! original is in the trash it rests.
+//! original is in the trash it rests. An archived choice and an archived
+//! type do not come along: the field's default takes the choice's place,
+//! the workspace's default type the type's.
+//!
+//! The new ticket's `ticket_created` activity and audit line name the
+//! original (`repeated_from`, its id).
+//!
+//! One person has at most [`TICKET_RECURRENCES_PER_PERSON`] running
+//! recurrences; paused ones and those that have run out do not count.
 //!
 //! Permissions (`crate::policy`): whoever reads the ticket reads this; a
 //! guest, of the workspace or of single projects, is told of none.
@@ -50,6 +59,11 @@ use crate::calendar::RecurrenceRule;
 pub const TICKET_RECURRENCE_CUSTOMER_REASON: &str = "ticket_recurrence_customer_request";
 /// `400` reason of a rule with no day left after today.
 pub const TICKET_RECURRENCE_NO_DAY_REASON: &str = "ticket_recurrence_no_day";
+/// Running recurrences one person may have set, over every workspace.
+pub const TICKET_RECURRENCES_PER_PERSON: usize = 100;
+/// `409` reason of one past [`TICKET_RECURRENCES_PER_PERSON`]
+/// (`details.limit`).
+pub const TICKET_RECURRENCE_LIMIT_REASON: &str = "ticket_recurrence_limit";
 
 /// Why no new ticket comes until somebody sets the recurrence again.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, ToSchema, TS)]
@@ -62,17 +76,21 @@ pub enum TicketRecurrencePause {
     RightLost,
     /// The project is archived.
     ProjectArchived,
-    /// A new ticket could not be created as the original is: a required
-    /// field or the estimate is missing, or a value is no longer allowed.
+    /// The original lacks what a new ticket must have there: a required
+    /// field or the estimate.
     Incomplete,
+    /// A value of the original is not allowed any more, such as an archived
+    /// choice in a required field.
+    ValueRefused,
 }
 
 impl TicketRecurrencePause {
-    pub const ALL: [Self; 4] = [
+    pub const ALL: [Self; 5] = [
         Self::PersonGone,
         Self::RightLost,
         Self::ProjectArchived,
         Self::Incomplete,
+        Self::ValueRefused,
     ];
 
     /// The text the database stores
@@ -83,6 +101,7 @@ impl TicketRecurrencePause {
             Self::RightLost => "right_lost",
             Self::ProjectArchived => "project_archived",
             Self::Incomplete => "incomplete",
+            Self::ValueRefused => "value_refused",
         }
     }
 
@@ -110,7 +129,8 @@ pub struct TicketRecurrenceResponse {
     /// Whoever set it last: new tickets are theirs, with their rights.
     pub set_by: String,
     /// Rises with every change by a person: a change names the one it was
-    /// made from.
+    /// made from. It begins anywhere, so one that is removed and set anew
+    /// has none of the versions from before.
     pub version: i64,
 }
 

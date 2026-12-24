@@ -29,6 +29,7 @@ last_day: string | null, paused: TicketRecurrencePause | null,
 set_by: string, 
 /**
  * Rises with every change by a person: a change names the one it was
- * made from.
+ * made from. It begins anywhere, so one that is removed and set anew
+ * has none of the versions from before.
  */
 version: number, };

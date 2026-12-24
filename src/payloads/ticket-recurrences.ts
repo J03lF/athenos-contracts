@@ -17,6 +17,10 @@
 export const TICKET_RECURRENCE_CUSTOMER_REASON = 'ticket_recurrence_customer_request';
 /** `400` reason of a rule with no day left after today. */
 export const TICKET_RECURRENCE_NO_DAY_REASON = 'ticket_recurrence_no_day';
+/** Running recurrences one person may have set, over every workspace. */
+export const TICKET_RECURRENCES_PER_PERSON = 100;
+/** `409` reason of one more than that (`details.limit`). */
+export const TICKET_RECURRENCE_LIMIT_REASON = 'ticket_recurrence_limit';
 
 export type { SetTicketRecurrenceRequest } from '../generated/ticket_recurrences/SetTicketRecurrenceRequest';
 export type { TicketRecurrencePause } from '../generated/ticket_recurrences/TicketRecurrencePause';

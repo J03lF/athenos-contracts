@@ -3,4 +3,4 @@
 /**
  * Why no new ticket comes until somebody sets the recurrence again.
  */
-export type TicketRecurrencePause = "person_gone" | "right_lost" | "project_archived" | "incomplete";
+export type TicketRecurrencePause = "person_gone" | "right_lost" | "project_archived" | "incomplete" | "value_refused";
