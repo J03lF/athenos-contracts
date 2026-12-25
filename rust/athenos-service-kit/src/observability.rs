@@ -314,14 +314,21 @@ pub mod redact {
     /// Free text as it may be logged (an error message, a body excerpt):
     /// every `/invite/<token>` and `/calendar-feed/<token>` in it becomes
     /// `/invite/<redacted>` and `/calendar-feed/<redacted>`, the token being
-    /// whatever follows up to the next `/`, `?`, `#`, quote, bracket, comma,
-    /// semicolon or whitespace. For texts that quote a URL — the host's
-    /// client error names its target (3.8a, N1). A mistyped address counts
-    /// as in [`path`]. An access key (CMP-18) becomes `athk_<redacted>`
-    /// wherever it stands.
+    /// whatever follows up to the next `/`, `?`, `#`, quote, bracket, comma
+    /// or whitespace, or a semicolon that ends a clause. For texts that
+    /// quote a URL — the host's client error names its target (3.8a, N1). A
+    /// mistyped address counts as in [`path`]. An access key (CMP-18)
+    /// becomes `athk_<redacted>` wherever it stands.
     pub fn text(text: &str) -> std::borrow::Cow<'_, str> {
-        let ends = |c: char| {
-            matches!(c, '?' | '#' | '"' | '\'' | ')' | ']' | '>' | ',' | ';') || c.is_whitespace()
+        let ends = |rest: &str| {
+            let mut chars = rest.chars();
+            match chars.next() {
+                Some('?' | '#' | '"' | '\'' | ')' | ']' | '>' | ',') => true,
+                // `/invite;x/<token>` is one address, `/invite/<token>; no
+                // route` is not.
+                Some(';') => chars.next().is_none_or(char::is_whitespace),
+                first => first.is_some_and(char::is_whitespace),
+            }
         };
         and_access_keys(links(text, false, ends))
     }
@@ -336,16 +343,18 @@ pub mod redact {
     ///
     /// A mistyped address still holds the secret, and a 404 is logged too:
     /// capitals, a doubled slash and characters written as `%2D` or `%2F`
-    /// hide nothing, as in the host's `utils::redact::request_target`.
+    /// hide nothing, as in the host's `utils::redact::request_target`, nor
+    /// does what stands beside the word (`/invite;x/<token>`) or between it
+    /// and the token without a letter or digit (`/invite/%20/<token>`).
     pub fn path(path: &str) -> std::borrow::Cow<'_, str> {
         and_access_keys(links(path, true, |_| false))
     }
 
     /// `text` with what follows a [`SECRET_AFTER`] as `<redacted>`. A
     /// segment is what stands between two slashes (however written) or
-    /// characters that `ends` it; only one after a slash is a mark, in a
-    /// path (`is_path`) also the first.
-    fn links(text: &str, is_path: bool, ends: impl Fn(char) -> bool) -> std::borrow::Cow<'_, str> {
+    /// characters that `ends` it (told the text from there on); only one
+    /// after a slash is a mark, in a path (`is_path`) also the first.
+    fn links(text: &str, is_path: bool, ends: impl Fn(&str) -> bool) -> std::borrow::Cow<'_, str> {
         let bytes = text.as_bytes();
         let mut out = String::new();
         let mut copied = 0;
@@ -360,7 +369,7 @@ pub mod redact {
             }
             let start = at;
             while let Some(c) = text[at..].chars().next() {
-                if ends(c) || matches!(written(bytes, at), Some((b'/', _))) {
+                if ends(&text[at..]) || matches!(written(bytes, at), Some((b'/', _))) {
                     break;
                 }
                 at += c.len_utf8();
@@ -372,7 +381,8 @@ pub mod redact {
                 at += text[at..].chars().next().map_or(1, char::len_utf8);
                 continue;
             }
-            if segment == "." {
+            // `.`, `%2E`, `..`, `%20`: no secret, it is still to come.
+            if !decoded(segment).any(|byte| byte.is_ascii_alphanumeric()) {
                 continue;
             }
             if secret {
@@ -390,18 +400,30 @@ pub mod redact {
         std::borrow::Cow::Owned(out)
     }
 
-    /// Whether `segment` is one of [`SECRET_AFTER`], in any case and with
-    /// characters written as `%2D`.
+    /// Whether `segment` is one of [`SECRET_AFTER`], in any case, with
+    /// characters written as `%2D` and with signs before or behind it that
+    /// belong to no word (`invite;x`, `invite%`, `%20invite`).
     fn is_mark(segment: &str) -> bool {
-        let bytes = segment.as_bytes();
         SECRET_AFTER.iter().any(|mark| {
-            let mut at = 0;
+            let mut bytes = decoded(segment).skip_while(|byte| !byte.is_ascii_alphanumeric());
             mark.bytes().all(|wanted| {
-                written(bytes, at).is_some_and(|(byte, len)| {
-                    at += len;
-                    byte.eq_ignore_ascii_case(&wanted)
-                })
-            }) && at == bytes.len()
+                bytes
+                    .next()
+                    .is_some_and(|byte| byte.eq_ignore_ascii_case(&wanted))
+            }) && !bytes
+                .next()
+                .is_some_and(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
+        })
+    }
+
+    /// The bytes an address writes in `segment`, one after the other.
+    fn decoded(segment: &str) -> impl Iterator<Item = u8> + '_ {
+        let bytes = segment.as_bytes();
+        let mut at = 0;
+        std::iter::from_fn(move || {
+            let (byte, len) = written(bytes, at)?;
+            at += len;
+            Some(byte)
         })
     }
 
@@ -654,6 +676,28 @@ mod tests {
                 "/calendar%252Dfeed%252F<redacted>",
             ),
             ("/invite/invite/AbCdEf123", "/invite/<redacted>/<redacted>"),
+            // What holds no letter and no digit is not the secret.
+            ("/invite/%2E/AbCdEf123", "/invite/%2E/<redacted>"),
+            ("/invite/%252e/AbCdEf123", "/invite/%252e/<redacted>"),
+            ("/invite/../AbCdEf123", "/invite/../<redacted>"),
+            (
+                "/invite/%20/%09/AbCdEf123/join",
+                "/invite/%20/%09/<redacted>/join",
+            ),
+            (
+                "/calendar-feed/%E2%80%8B/AbCdEf123.ics",
+                "/calendar-feed/%E2%80%8B/<redacted>",
+            ),
+            // Signs beside the word.
+            ("/invite;x/AbCdEf123", "/invite;x/<redacted>"),
+            ("/invite;x=1/AbCdEf123", "/invite;x=1/<redacted>"),
+            ("/invite%/AbCdEf123", "/invite%/<redacted>"),
+            ("/invite%3B/AbCdEf123", "/invite%3B/<redacted>"),
+            ("/%20invite%20/AbCdEf123", "/%20invite%20/<redacted>"),
+            (
+                "/Calendar-Feed./AbCdEf123.ics",
+                "/Calendar-Feed./<redacted>",
+            ),
             (
                 "/gateway/services/module%3Aathenos-api%3A%3Aapi-gateway/api/v1/invite/AbCdEf123/join",
                 "/gateway/services/module%3Aathenos-api%3A%3Aapi-gateway/api/v1/invite/<redacted>/join",
@@ -676,6 +720,10 @@ mod tests {
             "/invite/",
             "/invite//",
             "/invite/.",
+            "/invite/%20/%2E",
+            "/invite-mails/x",
+            "/invite_x/x",
+            "/calendar-feeds;/x",
             "//api//v1/invitee//x",
             "/api/v1/invitee/x",
             "/api/v1/user/calendar-feed",
@@ -693,7 +741,12 @@ mod tests {
             );
         }
         // Words that name a link are none.
-        for plain in ["the invite, /invite/, and more", "/invite \u{fc}ber x/y"] {
+        for plain in [
+            "the invite, /invite/, and more",
+            "/invite \u{fc}ber x/y",
+            "no /invite/; see /x/y",
+            "no /invite; see x/y",
+        ] {
             assert_eq!(redact::text(plain), plain);
         }
     }
