@@ -42,6 +42,18 @@ pub const SPRINT_NAME_MAX_CHARS: usize = 80;
 /// 1, and no goal at all is `null`.
 pub const SPRINT_GOAL_POINTS_MAX: u32 = 10_000;
 
+/// The most days a sprint lasts, its first and its last day counted: a
+/// year, also a leap year. A burndown has one point per day.
+pub const SPRINT_MAX_DAYS: u32 = 366;
+
+/// The first year a planned day may lie in: a sprint's first and last day,
+/// a release's day, a ticket's start and due date. Views and jobs go through
+/// such days, one person's for everybody.
+pub const PLAN_YEAR_MIN: u32 = 2000;
+
+/// The last year a planned day may lie in, see [`PLAN_YEAR_MIN`].
+pub const PLAN_YEAR_MAX: u32 = 2100;
+
 /// A release's name (stored as a milestone).
 pub const RELEASE_NAME_MAX_CHARS: usize = 80;
 

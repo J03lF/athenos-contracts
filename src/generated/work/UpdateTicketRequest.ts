@@ -17,12 +17,14 @@ import type { TicketPriority } from "./TicketPriority";
  */
 export type UpdateTicketRequest = { title?: string, description?: string, ticket_type?: string, priority?: TicketPriority, 
 /**
- * RFC 3339 timestamp, or `null` to clear.
+ * RFC 3339 timestamp, or `null` to clear. A new date lies in the
+ * years `PLAN_YEAR_MIN` to `PLAN_YEAR_MAX` (400).
  */
 due_date?: string | null, 
 /**
  * The planned start (W7-R), RFC 3339, or `null` to clear. Not after
- * the due date the ticket has with this patch applied (400).
+ * the due date the ticket has with this patch applied, and in the same
+ * years as a due date (400).
  */
 start_date?: string | null, story_points?: number | null, parent_ticket_id?: string | null, 
 /**

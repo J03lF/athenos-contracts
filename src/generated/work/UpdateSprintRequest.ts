@@ -8,7 +8,10 @@ import type { SprintExpected } from "./SprintExpected";
  * Tickets without an own due date follow the end by themselves (their
  * deadline is the sprint's end, derived, never stored);
  * `move_due_ticket_ids` names tickets of this sprint whose own due date
- * moves by as many days as the end does.
+ * moves by as many days as the end does; one that would leave the years
+ * `PLAN_YEAR_MIN` to `PLAN_YEAR_MAX` stays where it is.
+ *
+ * New dates keep the limits of a new sprint ([`CreateSprintRequest`]).
  *
  * The answer is the sprint in `data` and, beside it in the envelope,
  * `moved_tickets`: how many own due dates moved.

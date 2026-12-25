@@ -1576,6 +1576,21 @@ fn limits_ts() -> String {
             SPRINT_GOAL_POINTS_MAX as usize,
         ),
         (
+            "SPRINT_MAX_DAYS",
+            "The most days a sprint lasts, its first and its last day counted.",
+            SPRINT_MAX_DAYS as usize,
+        ),
+        (
+            "PLAN_YEAR_MIN",
+            "The first year a planned day may lie in: a sprint's first and last day, a release's day, a ticket's start and due date.",
+            PLAN_YEAR_MIN as usize,
+        ),
+        (
+            "PLAN_YEAR_MAX",
+            "The last year a planned day may lie in.",
+            PLAN_YEAR_MAX as usize,
+        ),
+        (
             "RELEASE_NAME_MAX_CHARS",
             "A release's name.",
             RELEASE_NAME_MAX_CHARS,

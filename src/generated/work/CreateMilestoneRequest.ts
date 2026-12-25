@@ -5,6 +5,6 @@
  */
 export type CreateMilestoneRequest = { title: string, description?: string | null, 
 /**
- * `YYYY-MM-DD`
+ * `YYYY-MM-DD`, in the years `PLAN_YEAR_MIN` to `PLAN_YEAR_MAX`.
  */
 due_date?: string | null, };

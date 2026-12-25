@@ -7,7 +7,8 @@ import type { MilestoneStatus } from "./MilestoneStatus";
  */
 export type UpdateMilestoneRequest = { title?: string, description?: string | null, 
 /**
- * `YYYY-MM-DD`, or `null` to clear.
+ * `YYYY-MM-DD`, or `null` to clear. A new day lies in the years
+ * `PLAN_YEAR_MIN` to `PLAN_YEAR_MAX`.
  */
 due_date?: string | null, status?: MilestoneStatus, 
 /**

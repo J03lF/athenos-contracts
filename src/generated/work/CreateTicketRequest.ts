@@ -20,7 +20,8 @@ ticket_type?: string,
  */
 story_points?: number | null, assignee_id?: string | null, sla_policy_id?: string | null, 
 /**
- * RFC 3339 timestamp.
+ * RFC 3339 timestamp, in the years `PLAN_YEAR_MIN` to
+ * `PLAN_YEAR_MAX`.
  */
 due_date?: string | null, 
 /**

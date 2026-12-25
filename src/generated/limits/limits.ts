@@ -34,6 +34,15 @@ export const SPRINT_NAME_MAX_CHARS = 80;
 /** The most story points a sprint can aim for; the least is 1. */
 export const SPRINT_GOAL_POINTS_MAX = 10000;
 
+/** The most days a sprint lasts, its first and its last day counted. */
+export const SPRINT_MAX_DAYS = 366;
+
+/** The first year a planned day may lie in: a sprint's first and last day, a release's day, a ticket's start and due date. */
+export const PLAN_YEAR_MIN = 2000;
+
+/** The last year a planned day may lie in. */
+export const PLAN_YEAR_MAX = 2100;
+
 /** A release's name. */
 export const RELEASE_NAME_MAX_CHARS = 80;
 

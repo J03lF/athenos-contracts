@@ -759,7 +759,8 @@ pub struct CreateTicketRequest {
     pub assignee_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sla_policy_id: Option<String>,
-    /// RFC 3339 timestamp.
+    /// RFC 3339 timestamp, in the years `PLAN_YEAR_MIN` to
+    /// `PLAN_YEAR_MAX`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub due_date: Option<String>,
     /// Makes the new ticket a subtask of this one, in the same request, so a
@@ -829,11 +830,13 @@ pub struct UpdateTicketRequest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional, as = "Option<TicketPriority>")]
     pub priority: Option<String>,
-    /// RFC 3339 timestamp, or `null` to clear.
+    /// RFC 3339 timestamp, or `null` to clear. A new date lies in the
+    /// years `PLAN_YEAR_MIN` to `PLAN_YEAR_MAX` (400).
     #[serde(default, skip_serializing_if = "Patch::is_absent")]
     pub due_date: Patch<String>,
     /// The planned start (W7-R), RFC 3339, or `null` to clear. Not after
-    /// the due date the ticket has with this patch applied (400).
+    /// the due date the ticket has with this patch applied, and in the same
+    /// years as a due date (400).
     #[serde(default, skip_serializing_if = "Patch::is_absent")]
     pub start_date: Patch<String>,
     #[serde(default, skip_serializing_if = "Patch::is_absent")]
@@ -1969,7 +1972,10 @@ pub struct SprintCompletionStats {
     pub completed_at: String,
 }
 
-/// `POST /work/projects/:id/sprints`.
+/// `POST /work/projects/:id/sprints`. A sprint lasts at most
+/// `SPRINT_MAX_DAYS` (366, both days counted) and lies in the years
+/// `PLAN_YEAR_MIN` to `PLAN_YEAR_MAX` (2000 to 2100); anything else is a
+/// `400`.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
 #[serde(deny_unknown_fields)]
 #[ts(export_to = "work/")]
@@ -1991,7 +1997,10 @@ pub struct CreateSprintRequest {
 /// Tickets without an own due date follow the end by themselves (their
 /// deadline is the sprint's end, derived, never stored);
 /// `move_due_ticket_ids` names tickets of this sprint whose own due date
-/// moves by as many days as the end does.
+/// moves by as many days as the end does; one that would leave the years
+/// `PLAN_YEAR_MIN` to `PLAN_YEAR_MAX` stays where it is.
+///
+/// New dates keep the limits of a new sprint ([`CreateSprintRequest`]).
 ///
 /// The answer is the sprint in `data` and, beside it in the envelope,
 /// `moved_tickets`: how many own due dates moved.
@@ -2138,7 +2147,7 @@ pub struct CreateMilestoneRequest {
     pub title: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
-    /// `YYYY-MM-DD`
+    /// `YYYY-MM-DD`, in the years `PLAN_YEAR_MIN` to `PLAN_YEAR_MAX`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub due_date: Option<String>,
 }
@@ -2154,7 +2163,8 @@ pub struct UpdateMilestoneRequest {
     pub title: Option<String>,
     #[serde(default, skip_serializing_if = "Patch::is_absent")]
     pub description: Patch<String>,
-    /// `YYYY-MM-DD`, or `null` to clear.
+    /// `YYYY-MM-DD`, or `null` to clear. A new day lies in the years
+    /// `PLAN_YEAR_MIN` to `PLAN_YEAR_MAX`.
     #[serde(default, skip_serializing_if = "Patch::is_absent")]
     pub due_date: Patch<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
