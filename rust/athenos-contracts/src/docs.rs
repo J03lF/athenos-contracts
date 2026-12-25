@@ -323,7 +323,8 @@ pub struct DocMentionResponse {
 pub struct TicketDocsResponse {
     /// At most [`TICKET_DOCS_MAX`].
     pub docs: Vec<DocMentionResponse>,
-    /// Further pages name it.
+    /// Further pages name it, or may: of the pages that look like it only
+    /// the last changed ones are read.
     pub more: bool,
 }
 
