@@ -308,7 +308,7 @@ pub mod redact {
     /// Path segments whose next one is a secret: an invite link's token
     /// (step 3.8a) and a calendar link's (CMP-19,
     /// `athenos_contracts::calendar_feeds::CALENDAR_FEED_PATH`). Each is the
-    /// whole credential of its link.
+    /// whole credential of its link. Lower case, as [`is_mark`] compares.
     const SECRET_AFTER: [&str; 2] = ["invite", "calendar-feed"];
 
     /// Free text as it may be logged (an error message, a body excerpt):
@@ -316,65 +316,14 @@ pub mod redact {
     /// `/invite/<redacted>` and `/calendar-feed/<redacted>`, the token being
     /// whatever follows up to the next `/`, `?`, `#`, quote, bracket, comma,
     /// semicolon or whitespace. For texts that quote a URL — the host's
-    /// client error names its target (3.8a, N1). An access key (CMP-18)
-    /// becomes `athk_<redacted>` wherever it stands.
+    /// client error names its target (3.8a, N1). A mistyped address counts
+    /// as in [`path`]. An access key (CMP-18) becomes `athk_<redacted>`
+    /// wherever it stands.
     pub fn text(text: &str) -> std::borrow::Cow<'_, str> {
         let ends = |c: char| {
-            matches!(
-                c,
-                '/' | '?' | '#' | '"' | '\'' | ')' | ']' | '>' | ',' | ';'
-            ) || c.is_whitespace()
+            matches!(c, '?' | '#' | '"' | '\'' | ')' | ']' | '>' | ',' | ';') || c.is_whitespace()
         };
-        let mut masked = std::borrow::Cow::Borrowed(text);
-        for before in SECRET_AFTER {
-            if let Some(next) = changed(mask_after(&masked, &format!("/{before}/"), ends)) {
-                masked = std::borrow::Cow::Owned(next);
-            }
-        }
-        match changed(access_keys(&masked)) {
-            Some(next) => std::borrow::Cow::Owned(next),
-            None => masked,
-        }
-    }
-
-    /// The new text, when a mask found something.
-    fn changed(masked: std::borrow::Cow<'_, str>) -> Option<String> {
-        match masked {
-            std::borrow::Cow::Owned(text) => Some(text),
-            std::borrow::Cow::Borrowed(_) => None,
-        }
-    }
-
-    /// Every access key in `text` as `athk_<redacted>`.
-    fn access_keys(text: &str) -> std::borrow::Cow<'_, str> {
-        mask_after(text, ACCESS_KEY, |c| !c.is_ascii_alphanumeric())
-    }
-
-    /// What follows each `mark` up to the first character that `ends` it,
-    /// as `<redacted>`.
-    fn mask_after<'a>(
-        text: &'a str,
-        mark: &str,
-        ends: impl Fn(char) -> bool + Copy,
-    ) -> std::borrow::Cow<'a, str> {
-        let mut out = String::new();
-        let mut rest = text;
-        let mut changed = false;
-        while let Some(at) = rest.find(mark) {
-            let (before, after) = rest.split_at(at + mark.len());
-            let len = after.find(ends).unwrap_or(after.len());
-            out.push_str(before);
-            if len > 0 {
-                out.push_str(REDACTED);
-                changed = true;
-            }
-            rest = &after[len..];
-        }
-        if !changed {
-            return std::borrow::Cow::Borrowed(text);
-        }
-        out.push_str(rest);
-        std::borrow::Cow::Owned(out)
+        and_access_keys(links(text, false, ends))
     }
 
     /// A request path as it may be logged: the secret segment of an invite
@@ -384,28 +333,121 @@ pub mod redact {
     /// link; the access logs, the `http` span and the refusal logs all
     /// print paths, so every one of them goes through here. An access key
     /// someone put into an address is masked as in [`text`].
+    ///
+    /// A mistyped address still holds the secret, and a 404 is logged too:
+    /// capitals, a doubled slash and characters written as `%2D` or `%2F`
+    /// hide nothing, as in the host's `utils::redact::request_target`.
     pub fn path(path: &str) -> std::borrow::Cow<'_, str> {
-        let segments: Vec<&str> = path.split('/').collect();
-        let secret = |idx: usize| {
-            idx > 0 && SECRET_AFTER.contains(&segments[idx - 1]) && !segments[idx].is_empty()
-        };
-        if !(0..segments.len()).any(secret) {
-            return access_keys(path);
+        and_access_keys(links(path, true, |_| false))
+    }
+
+    /// `text` with what follows a [`SECRET_AFTER`] as `<redacted>`. A
+    /// segment is what stands between two slashes (however written) or
+    /// characters that `ends` it; only one after a slash is a mark, in a
+    /// path (`is_path`) also the first.
+    fn links(text: &str, is_path: bool, ends: impl Fn(char) -> bool) -> std::borrow::Cow<'_, str> {
+        let bytes = text.as_bytes();
+        let mut out = String::new();
+        let mut copied = 0;
+        // A slash stands before the next segment; the one before it was a mark.
+        let (mut led, mut secret) = (is_path, false);
+        let mut at = 0;
+        while at < bytes.len() {
+            if let Some((b'/', len)) = written(bytes, at) {
+                led = true;
+                at += len;
+                continue;
+            }
+            let start = at;
+            while let Some(c) = text[at..].chars().next() {
+                if ends(c) || matches!(written(bytes, at), Some((b'/', _))) {
+                    break;
+                }
+                at += c.len_utf8();
+            }
+            let segment = &text[start..at];
+            if segment.is_empty() {
+                // One of `ends`: what comes next belongs to nothing before it.
+                (led, secret) = (false, false);
+                at += text[at..].chars().next().map_or(1, char::len_utf8);
+                continue;
+            }
+            if segment == "." {
+                continue;
+            }
+            if secret {
+                out.push_str(&text[copied..start]);
+                out.push_str(REDACTED);
+                copied = at;
+            }
+            secret = led && is_mark(segment);
+            led = false;
         }
-        std::borrow::Cow::Owned(
-            segments
-                .iter()
-                .enumerate()
-                .map(|(idx, segment)| {
-                    if secret(idx) {
-                        std::borrow::Cow::Borrowed(REDACTED)
-                    } else {
-                        access_keys(segment)
-                    }
+        if copied == 0 {
+            return std::borrow::Cow::Borrowed(text);
+        }
+        out.push_str(&text[copied..]);
+        std::borrow::Cow::Owned(out)
+    }
+
+    /// Whether `segment` is one of [`SECRET_AFTER`], in any case and with
+    /// characters written as `%2D`.
+    fn is_mark(segment: &str) -> bool {
+        let bytes = segment.as_bytes();
+        SECRET_AFTER.iter().any(|mark| {
+            let mut at = 0;
+            mark.bytes().all(|wanted| {
+                written(bytes, at).is_some_and(|(byte, len)| {
+                    at += len;
+                    byte.eq_ignore_ascii_case(&wanted)
                 })
-                .collect::<Vec<_>>()
-                .join("/"),
-        )
+            }) && at == bytes.len()
+        })
+    }
+
+    /// The byte an address writes at `at`, and with how many characters:
+    /// `%2F` is a `/` of three, `%252F` (encoded once more) one of five.
+    fn written(bytes: &[u8], at: usize) -> Option<(u8, usize)> {
+        let first = *bytes.get(at)?;
+        if first != b'%' {
+            return Some((first, 1));
+        }
+        let mut digits = at + 1;
+        while bytes.get(digits..digits + 2) == Some(b"25") {
+            digits += 2;
+        }
+        let hex = |at: usize| {
+            let digit = char::from(*bytes.get(at)?).to_digit(16)?;
+            u8::try_from(digit).ok()
+        };
+        match (hex(digits), hex(digits + 1)) {
+            (Some(high), Some(low)) => Some((high * 16 + low, digits + 2 - at)),
+            _ => Some((first, 1)),
+        }
+    }
+
+    /// `text` with every access key in it as `athk_<redacted>`.
+    fn and_access_keys(text: std::borrow::Cow<'_, str>) -> std::borrow::Cow<'_, str> {
+        let mut out = String::new();
+        let mut rest: &str = &text;
+        let mut changed = false;
+        while let Some(at) = rest.find(ACCESS_KEY) {
+            let (before, after) = rest.split_at(at + ACCESS_KEY.len());
+            let len = after
+                .find(|c: char| !c.is_ascii_alphanumeric())
+                .unwrap_or(after.len());
+            out.push_str(before);
+            if len > 0 {
+                out.push_str(REDACTED);
+                changed = true;
+            }
+            rest = &after[len..];
+        }
+        if !changed {
+            return text;
+        }
+        out.push_str(rest);
+        std::borrow::Cow::Owned(out)
     }
 }
 
@@ -568,6 +610,91 @@ mod tests {
                 "{plain} must stay as it is"
             );
             assert!(matches!(redact::text(plain), std::borrow::Cow::Borrowed(_)));
+        }
+    }
+
+    /// A mistyped address ends in a 404, and its line still holds the
+    /// secret of a link that works (the host's cases, `utils::redact`).
+    #[test]
+    fn a_mistyped_address_hides_no_secret() {
+        let secret = "AbCdEf123";
+        for (path, logged) in [
+            ("/api/v1/INVITE/AbCdEf123", "/api/v1/INVITE/<redacted>"),
+            (
+                "/api/v1/Calendar-Feed/AbCdEf123.ics",
+                "/api/v1/Calendar-Feed/<redacted>",
+            ),
+            ("/api/v1/invite//AbCdEf123", "/api/v1/invite//<redacted>"),
+            (
+                "//api//v1/invite///AbCdEf123//join",
+                "//api//v1/invite///<redacted>//join",
+            ),
+            ("/invite/./AbCdEf123", "/invite/./<redacted>"),
+            (
+                "/api/v1/calendar%2Dfeed//AbCdEf123.ics",
+                "/api/v1/calendar%2Dfeed//<redacted>",
+            ),
+            (
+                "/api/v1/calendar%2dfe%65d/AbCdEf123.ics",
+                "/api/v1/calendar%2dfe%65d/<redacted>",
+            ),
+            ("/api/v1/invite%2FAbCdEf123", "/api/v1/invite%2F<redacted>"),
+            (
+                "/api/v1/invite%2f%2FAbCdEf123%2Fjoin",
+                "/api/v1/invite%2f%2F<redacted>%2Fjoin",
+            ),
+            (
+                "/api/v1/invite%2F/AbCdEf123",
+                "/api/v1/invite%2F/<redacted>",
+            ),
+            ("/api%2Fv1%2Finvite/AbCdEf123", "/api%2Fv1%2Finvite/<redacted>"),
+            // Encoded once more on the way.
+            (
+                "/calendar%252Dfeed%252FAbCdEf123",
+                "/calendar%252Dfeed%252F<redacted>",
+            ),
+            ("/invite/invite/AbCdEf123", "/invite/<redacted>/<redacted>"),
+            (
+                "/gateway/services/module%3Aathenos-api%3A%3Aapi-gateway/api/v1/invite/AbCdEf123/join",
+                "/gateway/services/module%3Aathenos-api%3A%3Aapi-gateway/api/v1/invite/<redacted>/join",
+            ),
+        ] {
+            assert_eq!(redact::path(path), logged, "{path}");
+            let quoted = redact::text(path);
+            assert!(!quoted.contains(secret), "{path}: {quoted}");
+            let line = format!("error for url (http://127.0.0.1:41001{path}?x=1); no route");
+            let masked = redact::text(&line);
+            assert!(!masked.contains(secret), "{masked}");
+            assert!(masked.ends_with("?x=1); no route"), "{masked}");
+        }
+        for plain in [
+            "/",
+            "",
+            "/app/inbox",
+            "/api/v1/workspaces/w1/invites",
+            "/api/v1/workspaces/w1/invites/AbCdEf123/revoke",
+            "/invite/",
+            "/invite//",
+            "/invite/.",
+            "//api//v1/invitee//x",
+            "/api/v1/invitee/x",
+            "/api/v1/user/calendar-feed",
+            "/calendar-feed%2F",
+            "/100%/invit%65e/x",
+            "/50%25/caf\u{e9}/%zz/%",
+        ] {
+            assert!(
+                matches!(redact::path(plain), std::borrow::Cow::Borrowed(p) if p == plain),
+                "{plain} must stay as it is"
+            );
+            assert!(
+                matches!(redact::text(plain), std::borrow::Cow::Borrowed(p) if p == plain),
+                "{plain} must stay as it is in a text"
+            );
+        }
+        // Words that name a link are none.
+        for plain in ["the invite, /invite/, and more", "/invite \u{fc}ber x/y"] {
+            assert_eq!(redact::text(plain), plain);
         }
     }
 
